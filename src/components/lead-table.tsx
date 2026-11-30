@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   DataTable,
@@ -113,6 +113,9 @@ export function LeadTable({
   savedHandles,
   onToggleSaved,
   rowNote,
+  expandedHandles,
+  onToggleExpanded,
+  renderExpanded,
   locale,
 }: {
   /** Accessible name of the table. */
@@ -123,6 +126,11 @@ export function LeadTable({
   onToggleSaved?: (row: BoardRow) => void;
   /** A muted line under the tweet (e.g. the query that surfaced it). */
   rowNote?: (row: BoardRow) => ReactNode;
+  /** All three together turn on the person-expand column (▸) and render the
+   *  expanded content as a full-width row under the post row (线索库). */
+  expandedHandles?: ReadonlySet<string>;
+  onToggleExpanded?: (row: BoardRow) => void;
+  renderExpanded?: (row: BoardRow) => ReactNode;
   /** Formats dates beyond the relative window. */
   locale: string;
 }) {
@@ -158,12 +166,18 @@ export function LeadTable({
   }
 
   const starColumn = Boolean(savedHandles && onToggleSaved);
+  const expandColumn = Boolean(expandedHandles && onToggleExpanded && renderExpanded);
   const postUrl = (row: BoardRow) =>
     row.url || (/^\d+$/.test(row.id) && row.handle ? `https://x.com/${row.handle}/status/${row.id}` : null);
 
   return (
     <DataTable ariaLabel={ariaLabel}>
       <TableHead>
+        {expandColumn && (
+          <Th className="w-8 px-1">
+            <span className="sr-only">{t('colExpand')}</span>
+          </Th>
+        )}
         {starColumn && (
           <Th className="w-10 px-2">
             <span className="sr-only">{t('colSave')}</span>
@@ -213,31 +227,54 @@ export function LeadTable({
         {sorted.map((row) => {
           const saved = savedHandles?.has(row.handle) === true;
           const starLabel = saved ? t('leadSaved') : t('saveLead');
+          const expanded = expandColumn && expandedHandles?.has(row.handle) === true;
+          const expandable = expandColumn && Boolean(row.handle);
+          // read only when the column is on — the guide strings are per-row
+          const expandLabel = expandColumn ? (expanded ? t('collapsePerson') : t('expandPerson')) : '';
           const url = postUrl(row);
           const when = whenLabel(row.createdAtIso, locale, t);
           const scoreTitle = [t('scoreTitle'), row.scoreSec != null ? t('scoreTimeTitle', { sec: row.scoreSec.toFixed(4) }) : null]
             .filter(Boolean)
             .join('\n');
           return (
-            <TableRow key={row.id}>
-              {starColumn && (
-                <Td className="px-2">
-                  {row.handle && (
-                    <button
-                      type="button"
-                      aria-pressed={saved}
-                      aria-label={starLabel}
-                      title={starLabel}
-                      onClick={() => onToggleSaved?.(row)}
-                      className={`text-base leading-none transition-colors ${
-                        saved ? 'text-accent' : 'text-text-subtle hover:text-accent'
-                      }`}
-                    >
-                      {saved ? '★' : '☆'}
-                    </button>
-                  )}
-                </Td>
-              )}
+            <Fragment key={row.id}>
+              <TableRow>
+                {expandColumn && (
+                  <Td className="px-1">
+                    {expandable && (
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-label={expandLabel}
+                        title={expandLabel}
+                        onClick={() => onToggleExpanded?.(row)}
+                        className={`inline-flex text-sm leading-none transition-colors ${
+                          expanded ? 'text-accent' : 'text-text-subtle hover:text-accent'
+                        }`}
+                      >
+                        {expanded ? '▾' : '▸'}
+                      </button>
+                    )}
+                  </Td>
+                )}
+                {starColumn && (
+                  <Td className="px-2">
+                    {row.handle && (
+                      <button
+                        type="button"
+                        aria-pressed={saved}
+                        aria-label={starLabel}
+                        title={starLabel}
+                        onClick={() => onToggleSaved?.(row)}
+                        className={`text-base leading-none transition-colors ${
+                          saved ? 'text-accent' : 'text-text-subtle hover:text-accent'
+                        }`}
+                      >
+                        {saved ? '★' : '☆'}
+                      </button>
+                    )}
+                  </Td>
+                )}
               <Td className="px-4">
                 {/* user info on its own line — never mixed into the tweet */}
                 {row.handle && (
@@ -292,19 +329,27 @@ export function LeadTable({
                 )}
               </Td>
               <Td className="px-4">
-                  {url && (
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={cn('whitespace-nowrap', inlineLinkClass)}
-                    >
-                      {t('openOnX')}
-                    </a>
-                  )}
+                {url && (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn('whitespace-nowrap', inlineLinkClass)}
+                  >
+                    {t('openOnX')}
+                  </a>
+                )}
               </Td>
             </TableRow>
-          );
+            {expanded && (
+              <tr>
+                <td colSpan={12} className="border-b border-border/60 bg-surface-2/40 p-0">
+                  {renderExpanded?.(row)}
+                </td>
+              </tr>
+            )}
+          </Fragment>
+        );
         })}
       </tbody>
     </DataTable>

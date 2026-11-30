@@ -115,6 +115,11 @@ export type SearchPage = {
   prevCursor: string | undefined;
 };
 
+export type TimelinePage = {
+  posts: XPost[];
+  nextCursor: string | undefined;
+};
+
 export interface XAuthor {
   restId: string | undefined;
   handle: string;
@@ -286,6 +291,22 @@ export class XApiClient {
       createdAtIso: toIso(data.createdAt),
       avatar: data.avatar,
     };
+  }
+
+  /** A user's own tweets, newest first (GET /v1/x/timeline; ≈19-20 per page,
+   *  cursor pagination; 12 credits per returned tweet). Contract verified
+   *  live 2026-11-30 via /api/leads/timeline (field names matched the docs). */
+  async timeline(username: string, cursor?: string): Promise<TimelinePage> {
+    const data = await this.request(
+      'v1/x/timeline',
+      { username, cursor: cursor ?? '' },
+      z.object({
+        screenName: str(),
+        tweets: z.array(tweetSchema).default([]),
+        nextCursor: str(),
+      })
+    );
+    return { posts: data.tweets.map(toPost), nextCursor: data.nextCursor };
   }
 
   /** Single tweet by id. Same normalized XPost shape as search(). Author

@@ -156,7 +156,10 @@
     "scoreTimeTitle": "per-post scoring latency {sec}s",
     "minutesAgo": "{n}m ago",
     "hoursAgo": "{n}h ago",
-    "daysAgo": "{n}d ago"
+    "daysAgo": "{n}d ago",
+    "colExpand": "Expand person",
+    "expandPerson": "Expand profile & recent tweets",
+    "collapsePerson": "Collapse"
   },
   "actions": {
     "copy": "Copy",
@@ -266,7 +269,20 @@
     "emptyCta": "Open lead search",
     "tableLabel": "Saved leads",
     "removed": "Removed @{handle}",
-    "undo": "Undo"
+    "undo": "Undo",
+    "timelineLoading": "Fetching profile & recent tweets…",
+    "timelineError": "Could not fetch this person — try again later.",
+    "timelineCost": "first expand ≈$0.003 (cached for 10 min)",
+    "timelineEmpty": "No public tweets to show for this account.",
+    "timelineMore": "Load earlier tweets",
+    "timelineScoring": "scoring…",
+    "followersLabel": "followers",
+    "registeredAt": "joined {date}",
+    "openOnX": "Open on X ↗",
+    "verified": "verified",
+    "minutesAgo": "{n}m ago",
+    "hoursAgo": "{n}h ago",
+    "daysAgo": "{n}d ago"
   },
   "billing": {
     "title": "Billing",

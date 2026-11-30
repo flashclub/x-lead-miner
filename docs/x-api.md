@@ -39,7 +39,7 @@
 | `/v1/x/search` | 搜索公开推文（`searchType` 还支持 `People` / `Lists` / `Media`） | cursor，≈20 条/页 | **在用** |
 | `/v1/x/users` | 用户资料：bio、注册时间、粉丝数、认证 | — | 仅冒烟 |
 | `/v1/x/tweets` | 单条推文 | — | 仅冒烟 |
-| `/v1/x/timeline` | 用户自己发的推文，最新在前 | cursor | 未用 |
+| `/v1/x/timeline` | 用户自己发的推文，最新在前 | cursor | **在用**（2026-11-30 实测：19 条/页，字段与 search 归一化一致，cursor 可翻页） |
 | `/v1/x/replies` | 用户**发出**的回复 | cursor | 未用 |
 | `/v1/x/tweets/replies` | 某条推文**收到**的回复 | cursor | 未用 |
 | `/v1/x/tweets/thread` | 推文串（根推文 + 后续） | cursor | 未用 |
