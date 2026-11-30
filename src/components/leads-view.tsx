@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { BoardAlert, BoardEmpty, StatusLine } from '@/components/board-ui';
 import { LeadTable } from '@/components/lead-table';
 import { leadSnapshot, type BoardRow } from '@/lib/board';
+import { inlineLinkClass } from '@/components/ui/text-link';
 import { useSavedLeads } from '@/lib/use-saved-leads';
 
 /**
@@ -114,11 +115,11 @@ export function LeadsView({ leads, locale }: { leads: Lead[]; locale: string }) 
         {removed && (
           <>
             {t('removed', { handle: removed.handle })}{' '}
-            <button
-              type="button"
-              onClick={() => void undo()}
-              className="text-accent transition-colors hover:underline"
-            >
+          <button
+            type="button"
+            onClick={() => void undo()}
+            className={inlineLinkClass}
+          >
               {t('undo')}
             </button>
           </>

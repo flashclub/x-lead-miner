@@ -3,6 +3,8 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { Card } from '@/components/ui/card';
+import { inlineLinkClass } from '@/components/ui/text-link';
+import { cn } from '@/lib/cn';
 
 /**
  * The chrome every board shares around the LeadTable: one muted status line
@@ -64,7 +66,7 @@ export function BoardEmpty({
     <Card className="space-y-2">
       <p className="text-sm leading-relaxed text-text-muted">{children}</p>
       {ctaHref && ctaLabel && (
-        <Link href={ctaHref} className="inline-block text-sm text-accent hover:underline">
+        <Link href={ctaHref} className={cn('inline-block text-sm', inlineLinkClass)}>
           {ctaLabel} →
         </Link>
       )}

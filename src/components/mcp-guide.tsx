@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { CodeBlock } from '@/components/ui/code-block';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Tabs, type TabItem } from '@/components/ui/tabs';
+import { TextLink } from '@/components/ui/text-link';
 
 /**
  * Per-agent, step-by-step connect + usage guide for the MCP endpoint
@@ -33,7 +34,11 @@ export function McpGuide({ url }: { url: string }) {
       <Card className="p-5">
         <h2 className="font-display text-lg font-semibold">{t('connectTitle')}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <code className="min-w-0 break-all font-mono text-sm font-medium text-accent">{url}</code>
+          {/* a real link (opens the endpoint in a new tab) in the ONE inline
+              link style, with copy right next to it */}
+          <TextLink href={url} className="min-w-0 break-all">
+            {url}
+          </TextLink>
           <CopyButton value={url} withText />
         </div>
         <div className="mt-4">

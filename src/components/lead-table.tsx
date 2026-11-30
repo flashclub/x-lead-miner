@@ -12,6 +12,8 @@ import {
   type SortDir,
 } from '@/components/ui/data-table';
 import { decodeEntities, fmtCount } from '@/lib/format';
+import { inlineLinkClass } from '@/components/ui/text-link';
+import { cn } from '@/lib/cn';
 import { rank } from '@/lib/rank';
 import type { BoardRow } from '@/lib/board';
 
@@ -290,16 +292,16 @@ export function LeadTable({
                 )}
               </Td>
               <Td className="px-4">
-                {url && (
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="whitespace-nowrap text-accent transition-colors hover:underline"
-                  >
-                    {t('openOnX')}
-                  </a>
-                )}
+                  {url && (
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cn('whitespace-nowrap', inlineLinkClass)}
+                    >
+                      {t('openOnX')}
+                    </a>
+                  )}
               </Td>
             </TableRow>
           );
