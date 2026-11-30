@@ -26,6 +26,29 @@ deploys to Cloudflare Workers (free tier, no server).
 - **Browser extension** — scores tweets directly on x.com, no search API
   involved (see below).
 
+## MCP server (for AI agents)
+
+The site is also an **MCP server** (Model Context Protocol, streamable HTTP
+at `/api/mcp`) so AI clients can mine leads directly:
+
+```bash
+# Claude Code — one command:
+claude mcp add --transport http x-lead-miner http://localhost:3019/api/mcp
+
+# any streamable-HTTP client (Cursor, …) — same URL
+```
+
+| tool | what it does | cost |
+| --- | --- | --- |
+| `search_leads` | X advanced-syntax search + per-post intent scores | paid: ~$0.00012 / post |
+| `score_text` | score 1–100 arbitrary texts 0–1 | free (local model) |
+| `get_history` | recorded searches + scores | needs auth — not open yet |
+
+Stateless (no sessions), no auth yet — a token is planned before public
+exposure. Verify with `node scripts/mcp-e2e.mjs` against a running dev
+server (`MCP_E2E_SEARCH=1` also exercises the paid search, ~$0.0024).
+Implementation: `src/lib/mcp-server.ts` · `src/app/api/mcp/route.ts`.
+
 ## The intent model
 
 Distilled from a Gemini 2.5 Flash teacher into a **199 KB artifact**:
