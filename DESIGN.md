@@ -109,3 +109,10 @@ implementations.
   button / tab / option / radio / checkbox / switch, `summary`, `select`,
   button-like inputs). Do not sprinkle `cursor-pointer` per component and do
   not remove that rule; a clickable element without a pointer cursor is a bug.
+- One inline-link style. `ui/text-link.tsx` exports `inlineLinkClass`
+  (`text-accent transition-colors hover:underline`) and a `TextLink`
+  external-anchor component — every inline action link uses them; drifted
+  variants are a bug. Muted `@handle` profile links keep their deliberate
+  font-mono hover-to-text style. Anything shown for the user to copy
+  (commands, URLs, JSON) gets a `CopyButton` / `CodeBlock` — never ask users
+  to hand-select text.
