@@ -120,6 +120,13 @@ export type TimelinePage = {
   nextCursor: string | undefined;
 };
 
+/** Shape of GET /v1/x/timeline (screenName is unused downstream). */
+const timelineResponseSchema = z.object({
+  screenName: str(),
+  tweets: z.array(tweetSchema).default([]),
+  nextCursor: str(),
+});
+
 export interface XAuthor {
   restId: string | undefined;
   handle: string;
@@ -295,18 +302,26 @@ export class XApiClient {
 
   /** A user's own tweets, newest first (GET /v1/x/timeline; ≈19-20 per page,
    *  cursor pagination; 12 credits per returned tweet). Contract verified
-   *  live 2026-11-30 via /api/leads/timeline (field names matched the docs). */
+   *  live 2026-11-30 via /api/leads/timeline (field names matched the docs).
+   *  Upstream also serves WHOLE EMPTY pages here (the search() failure mode,
+   *  hit in testing 2026-11-30) — same mitigation: attempt up to 3 pages and
+   *  keep the fullest one; an account with truly no tweets costs the full
+   *  attempt budget (rare). */
   async timeline(username: string, cursor?: string): Promise<TimelinePage> {
-    const data = await this.request(
-      'v1/x/timeline',
-      { username, cursor: cursor ?? '' },
-      z.object({
-        screenName: str(),
-        tweets: z.array(tweetSchema).default([]),
-        nextCursor: str(),
-      })
-    );
-    return { posts: data.tweets.map(toPost), nextCursor: data.nextCursor };
+    let best: z.infer<typeof timelineResponseSchema> | undefined;
+    for (let attempt = 1; attempt <= SEARCH_ATTEMPTS; attempt += 1) {
+      const data = await this.request(
+        'v1/x/timeline',
+        { username, cursor: cursor ?? '' },
+        timelineResponseSchema
+      );
+      if (!best || data.tweets.length > best.tweets.length) best = data;
+      if (best.tweets.length > 0) break;
+      if (attempt < SEARCH_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, SEARCH_RETRY_PAUSE_MS));
+      }
+    }
+    return { posts: best?.tweets.map(toPost) ?? [], nextCursor: best?.nextCursor };
   }
 
   /** Single tweet by id. Same normalized XPost shape as search(). Author

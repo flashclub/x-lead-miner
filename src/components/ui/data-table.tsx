@@ -76,8 +76,25 @@ export function Th({
   );
 }
 
-export function TableRow({ children }: { children: ReactNode }) {
-  return <tr className="border-b border-border/60 align-top last:border-b-0">{children}</tr>;
+export function TableRow({
+  children,
+  className,
+  onClick,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Row-level click action (e.g. open the person drawer in the lead list).
+   *  The row's own links/buttons stop propagation themselves. */
+  onClick?: () => void;
+}) {
+  return (
+    <tr
+      className={cn('border-b border-border/60 align-top last:border-b-0', className)}
+      onClick={onClick}
+    >
+      {children}
+    </tr>
+  );
 }
 
 export function Td({ children, className }: { children: ReactNode; className: string }) {

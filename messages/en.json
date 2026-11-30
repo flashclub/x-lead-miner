@@ -156,10 +156,7 @@
     "scoreTimeTitle": "per-post scoring latency {sec}s",
     "minutesAgo": "{n}m ago",
     "hoursAgo": "{n}h ago",
-    "daysAgo": "{n}d ago",
-    "colExpand": "Expand person",
-    "expandPerson": "Expand profile & recent tweets",
-    "collapsePerson": "Collapse"
+    "daysAgo": "{n}d ago"
   },
   "actions": {
     "copy": "Copy",
@@ -282,7 +279,8 @@
     "verified": "verified",
     "minutesAgo": "{n}m ago",
     "hoursAgo": "{n}h ago",
-    "daysAgo": "{n}d ago"
+    "daysAgo": "{n}d ago",
+    "drawerClose": "Close"
   },
   "billing": {
     "title": "Billing",

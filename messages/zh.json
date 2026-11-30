@@ -156,10 +156,7 @@
     "scoreTimeTitle": "单条打分耗时 {sec}s",
     "minutesAgo": "{n} 分钟前",
     "hoursAgo": "{n} 小时前",
-    "daysAgo": "{n} 天前",
-    "colExpand": "展开此人",
-    "expandPerson": "展开此人的资料与历史推文",
-    "collapsePerson": "收起"
+    "daysAgo": "{n} 天前"
   },
   "actions": {
     "copy": "复制",
@@ -282,7 +279,8 @@
     "verified": "认证",
     "minutesAgo": "{n} 分钟前",
     "hoursAgo": "{n} 小时前",
-    "daysAgo": "{n} 天前"
+    "daysAgo": "{n} 天前",
+    "drawerClose": "关闭"
   },
   "billing": {
     "title": "账单",

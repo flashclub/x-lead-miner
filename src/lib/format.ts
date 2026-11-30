@@ -21,3 +21,19 @@ const ENTITIES: Record<string, string> = {
 export function decodeEntities(text: string): string {
   return text.replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity]);
 }
+
+type RelativeWhenT = (key: 'minutesAgo' | 'hoursAgo' | 'daysAgo', values: { n: number }) => string;
+
+/** "5 小时前" style relative time for client-rendered panels (person drawer).
+ *  Date.now() is fine here: callers render after user interaction. */
+export function relativeWhen(
+  iso: string | null | undefined,
+  t: RelativeWhenT
+): string {
+  const ms = iso ? Date.parse(iso) : Number.NaN;
+  if (!Number.isFinite(ms)) return '–';
+  const seconds = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (seconds < 3600) return t('minutesAgo', { n: Math.max(1, Math.floor(seconds / 60)) });
+  if (seconds < 86_400) return t('hoursAgo', { n: Math.floor(seconds / 3600) });
+  return t('daysAgo', { n: Math.floor(seconds / 86_400) });
+}
