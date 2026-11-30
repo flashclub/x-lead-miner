@@ -1,6 +1,7 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { McpGuide } from '@/components/mcp-guide';
 
 /** The public MCP endpoint — also in .mcp.json at the repo root, which
  *  Claude Code auto-discovers (zero commands for anyone working in the repo). */
@@ -9,8 +10,8 @@ const MCP_URL = 'https://x-lead-miner.ideaguard.dev/api/mcp';
 /**
  * MCP module — LIVE. The Model Context Protocol server is implemented at
  * /api/mcp (streamable HTTP, stateless, no auth yet — see
- * src/lib/mcp-server.ts). This page documents how to connect and what the
- * tools cost.
+ * src/lib/mcp-server.ts). This page is the per-agent, step-by-step guide
+ * (the agent switch lives in components/mcp-guide.tsx).
  */
 export default async function McpPage({
   params,
@@ -35,22 +36,9 @@ export default async function McpPage({
       </div>
       <p className="mt-2 max-w-3xl text-text-muted">{t('subtitle')}</p>
 
-      <Card className="mt-6 p-5">
-        <h2 className="font-display text-lg font-semibold">{t('connectTitle')}</h2>
-        <p className="mt-2 text-sm text-text-muted">{t('connectIntro')}</p>
-        <p className="mt-3 font-mono text-sm font-medium text-accent">{MCP_URL}</p>
-        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-text-muted">
-          <li>{t('connectRepo')}</li>
-          <li>{t('connectConnector')}</li>
-          <li>
-            {t('connectManual')}
-            <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
-              <code>{`claude mcp add --transport http x-lead-miner ${MCP_URL}`}</code>
-            </pre>
-          </li>
-        </ol>
-        <p className="mt-3 text-sm text-text-subtle">{t('connectLocalNote')}</p>
-      </Card>
+      <div className="mt-6">
+        <McpGuide url={MCP_URL} />
+      </div>
 
       <h2 className="mt-8 font-display text-lg font-semibold">{t('toolsTitle')}</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
