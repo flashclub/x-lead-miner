@@ -31,12 +31,16 @@ deploys to Cloudflare Workers (free tier, no server).
 The site is also an **MCP server** (Model Context Protocol, streamable HTTP
 at `/api/mcp`) so AI clients can mine leads directly:
 
-```bash
-# Claude Code — one command:
-claude mcp add --transport http x-lead-miner http://localhost:3019/api/mcp
+Zero commands for Claude Code users inside this repo: `.mcp.json` ships at
+the root and Claude Code auto-discovers it (approve on first prompt). Elsewhere:
 
-# any streamable-HTTP client (Cursor, …) — same URL
+```bash
+# Claude Code (any directory) / any streamable-HTTP client (Cursor, …):
+claude mcp add --transport http x-lead-miner https://x-lead-miner.ideaguard.dev/api/mcp
 ```
+
+Claude web / desktop: Settings → Connectors → Add custom connector → paste
+`https://x-lead-miner.ideaguard.dev/api/mcp`.
 
 | tool | what it does | cost |
 | --- | --- | --- |

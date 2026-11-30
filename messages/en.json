@@ -295,9 +295,12 @@
     "toolScoreDesc": "Score 1–100 arbitrary texts for buying intent; returns 0–1 scores and per-text latency.",
     "toolScoreCost": "Free: local model inference",
     "connectTitle": "Connect",
-    "connectBody": "The MCP server lives at /api/mcp (streamable HTTP, stateless). One command wires it into Claude Code:",
-    "connectRemoteNote": "After deploy, point clients at https://x-lead-miner.ideaguard.dev/api/mcp for remote use; any streamable-HTTP client (Cursor etc.) takes the same URL.",
     "authTitle": "Auth note",
-    "authBody": "No auth for now (deliberate): anyone with the URL can call search_leads (spends X data credits) and score_text (uses local inference). A simple token is recommended before going public; identity-bound tools like get_history will land together with auth."
+    "authBody": "No auth for now (deliberate): anyone with the URL can call search_leads (spends X data credits) and score_text (uses local inference). A simple token is recommended before going public; identity-bound tools like get_history will land together with auth.",
+    "connectIntro": "Three ways in — pick whichever fits. Server address:",
+    "connectRepo": "Claude Code inside this repo — zero commands. .mcp.json ships with the repo; start Claude Code in the project and approve it when prompted.",
+    "connectConnector": "Claude web / desktop — no terminal. Settings → Connectors → Add custom connector, paste the address above.",
+    "connectManual": "Any other MCP client, register it with one command:",
+    "connectLocalNote": "For local development, swap the address for http://localhost:3019/api/mcp."
   }
 }

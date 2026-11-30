@@ -2,6 +2,10 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 
+/** The public MCP endpoint — also in .mcp.json at the repo root, which
+ *  Claude Code auto-discovers (zero commands for anyone working in the repo). */
+const MCP_URL = 'https://x-lead-miner.ideaguard.dev/api/mcp';
+
 /**
  * MCP module — LIVE. The Model Context Protocol server is implemented at
  * /api/mcp (streamable HTTP, stateless, no auth yet — see
@@ -33,11 +37,19 @@ export default async function McpPage({
 
       <Card className="mt-6 p-5">
         <h2 className="font-display text-lg font-semibold">{t('connectTitle')}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-text-muted">{t('connectBody')}</p>
-        <pre className="mt-3 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
-          <code>{'claude mcp add --transport http x-lead-miner \\\n  http://localhost:3019/api/mcp'}</code>
-        </pre>
-        <p className="mt-2 text-sm leading-relaxed text-text-muted">{t('connectRemoteNote')}</p>
+        <p className="mt-2 text-sm text-text-muted">{t('connectIntro')}</p>
+        <p className="mt-3 font-mono text-sm font-medium text-accent">{MCP_URL}</p>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-text-muted">
+          <li>{t('connectRepo')}</li>
+          <li>{t('connectConnector')}</li>
+          <li>
+            {t('connectManual')}
+            <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
+              <code>{`claude mcp add --transport http x-lead-miner ${MCP_URL}`}</code>
+            </pre>
+          </li>
+        </ol>
+        <p className="mt-3 text-sm text-text-subtle">{t('connectLocalNote')}</p>
       </Card>
 
       <h2 className="mt-8 font-display text-lg font-semibold">{t('toolsTitle')}</h2>

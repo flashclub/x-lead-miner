@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "x-lead-miner": {
+      "type": "http",
+      "url": "https://x-lead-miner.ideaguard.dev/api/mcp"
+    }
+  }
+}

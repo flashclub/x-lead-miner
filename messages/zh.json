@@ -295,9 +295,12 @@
     "toolScoreDesc": "给任意文本（1–100 条）打购买意向分，返回 0–1 分数和单条耗时。",
     "toolScoreCost": "免费：本地模型推理",
     "connectTitle": "接入",
-    "connectBody": "MCP 服务器跑在 /api/mcp（streamable HTTP，无状态）。Claude Code 里一条命令即可接入：",
-    "connectRemoteNote": "部署后把地址换成 https://x-lead-miner.ideaguard.dev/api/mcp 即可给远程 agent 使用；其他支持 streamable HTTP 的客户端（Cursor 等）填同样的地址。",
     "authTitle": "鉴权说明",
-    "authBody": "当前按你的要求未做鉴权：任何知道地址的人都能调用 search_leads（花 X 数据额度）和 score_text（占本地推理）。上线前建议加一个简单的 token；get_history 等需要身份的工具会等鉴权一起做。"
+    "authBody": "当前按你的要求未做鉴权：任何知道地址的人都能调用 search_leads（花 X 数据额度）和 score_text（占本地推理）。上线前建议加一个简单的 token；get_history 等需要身份的工具会等鉴权一起做。",
+    "connectIntro": "三种接法，挑适合你的。服务器地址：",
+    "connectRepo": "在本仓库里用 Claude Code——零操作。.mcp.json 已随仓库提交，在仓库目录启动 Claude Code，首次弹出提示时批准即可。",
+    "connectConnector": "Claude 网页版 / 桌面版——不碰终端。设置 → 连接器（Connectors）→ 添加自定义连接器，粘贴上面的地址。",
+    "connectManual": "其他支持 MCP 的客户端，手动注册一条命令：",
+    "connectLocalNote": "本地开发把地址换成 http://localhost:3019/api/mcp。"
   }
 }
