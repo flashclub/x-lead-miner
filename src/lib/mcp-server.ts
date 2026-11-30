@@ -21,10 +21,12 @@ import { XApiClient, type XPost } from './x-api';
  * connection, and Workers gives us a fresh request per call anyway. Tool
  * registration is trivial arithmetic; each request rebuilds the server.
  *
- * Costs to know before calling:
- * - search_leads hits the paid X data provider (12 credits ≈ $0.00012 per
- *   returned post; a 20-post page ≈ $0.0024).
- * - score_text runs the LOCAL Workers AI model — free.
+ * Costs to know before calling (NOT a payment system — nobody is charged;
+ * these labels only warn how much of the SITE'S OWN X data quota a call
+ * consumes, since the data provider bills per result):
+ * - search_leads consumes ~12 credits (≈$0.00012) of the site's X data
+ *   quota per returned post; a 20-post page ≈ $0.0024.
+ * - score_text runs the LOCAL Workers AI model — no data quota at all.
  */
 
 const SERVER_INFO = { name: 'x-lead-miner', version: '0.1.0' } as const;
@@ -66,9 +68,9 @@ async function createServer(): Promise<McpServer> {
         'Search public X (Twitter) posts for buying intent. Runs a real X search ' +
         '(advanced operators pass through: exact "phrases", lang:en, -filter:replies, ' +
         'since:YYYY-MM-DD, from:, min_faves:) and scores every post with a local ' +
-        'buying-intent model. Paid: the X data provider bills ~12 credits ' +
-        '(≈$0.00012) per returned post, so a 20-post page costs ≈$0.0024. ' +
-        'Searches cost nothing when the query is bad or the provider is down.',
+        'buying-intent model. Consumes the site\u2019s own X data quota: ~12 credits ' +
+        '(≈$0.00012) per returned post — a 20-post page ≈ $0.0024. Nothing is ' +
+        'charged to the caller; failed or empty searches consume nothing.',
       inputSchema: {
         query: z
           .string()

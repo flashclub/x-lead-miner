@@ -44,7 +44,7 @@ Claude web / desktop: Settings → Connectors → Add custom connector → paste
 
 | tool | what it does | cost |
 | --- | --- | --- |
-| `search_leads` | X advanced-syntax search + per-post intent scores | paid: ~$0.00012 / post |
+| `search_leads` | X advanced-syntax search + per-post intent scores | consumes the site’s X data credits: ~$0.00012 / post |
 | `score_text` | score 1–100 arbitrary texts 0–1 | free (local model) |
 | `get_history` | recorded searches + scores | needs auth — not open yet |
 
