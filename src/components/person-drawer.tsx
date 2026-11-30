@@ -218,9 +218,6 @@ export function PersonDrawer({ handle, onClose }: { handle: string; onClose: () 
         {profile?.bio && (
           <p className="mt-3 text-sm leading-relaxed text-text-muted">{profile.bio}</p>
         )}
-        {!loading && (
-          <p className="mt-3 font-mono text-sm text-text-subtle">{t('timelineCost')}</p>
-        )}
 
         {failed && <p className="mt-4 text-sm text-danger">{t('timelineError')}</p>}
         {loading && <p className="mt-4 text-sm text-text-subtle">{t('timelineLoading')}</p>}

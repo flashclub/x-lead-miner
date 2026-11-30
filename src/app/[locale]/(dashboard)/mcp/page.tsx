@@ -22,9 +22,9 @@ export default async function McpPage({
   const t = await getTranslations('mcp');
 
   const tools = [
-    { name: 'search_leads', desc: t('toolSearchDesc'), cost: t('toolSearchCost') },
-    { name: 'score_text', desc: t('toolScoreDesc'), cost: t('toolScoreCost') },
-    { name: 'get_history', desc: t('toolHistoryDesc'), cost: t('toolHistoryCost') },
+    { name: 'search_leads', desc: t('toolSearchDesc') },
+    { name: 'score_text', desc: t('toolScoreDesc') },
+    { name: 'get_history', desc: t('toolHistoryDesc') },
   ];
 
   return (
@@ -42,7 +42,6 @@ export default async function McpPage({
           <Card key={tool.name}>
             <p className="font-mono text-sm font-medium text-accent">{tool.name}</p>
             <p className="mt-2 text-sm leading-relaxed text-text-muted">{tool.desc}</p>
-            <p className="mt-2 font-mono text-sm text-text-subtle">{tool.cost}</p>
           </Card>
         ))}
       </div>

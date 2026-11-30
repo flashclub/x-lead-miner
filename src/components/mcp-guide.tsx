@@ -100,21 +100,15 @@ export function McpGuide({ url }: { url: string }) {
         <h2 className="font-display text-lg font-semibold">{t('tryTitle')}</h2>
         <ul className="mt-3 space-y-3">
           <li>
-            <p className="font-mono text-sm font-medium text-accent">
-              search_leads · {t('trySearchCost')}
-            </p>
+            <p className="font-mono text-sm font-medium text-accent">search_leads</p>
             <p className="mt-1 text-sm leading-relaxed text-text-muted">{t('trySearch')}</p>
           </li>
           <li>
-            <p className="font-mono text-sm font-medium text-accent">
-              score_text · {t('tryScoreCost')}
-            </p>
+            <p className="font-mono text-sm font-medium text-accent">score_text</p>
             <p className="mt-1 text-sm leading-relaxed text-text-muted">{t('tryScore')}</p>
           </li>
           <li>
-            <p className="font-mono text-sm font-medium text-accent">
-              get_history · {t('tryHistoryCost')}
-            </p>
+            <p className="font-mono text-sm font-medium text-accent">get_history</p>
             <p className="mt-1 text-sm leading-relaxed text-text-muted">{t('tryHistory')}</p>
           </li>
         </ul>

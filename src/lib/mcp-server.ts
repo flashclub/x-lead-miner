@@ -21,17 +21,12 @@ import { XApiClient, type XPost } from './x-api';
  * connection, and Workers gives us a fresh request per call anyway. Tool
  * registration is trivial arithmetic; each request rebuilds the server.
  *
- * Costs to know before calling (NOT a payment system — nobody is charged;
- * these labels only warn how much of the SITE'S OWN X data quota a call
- * consumes, since the data provider bills per result):
- * - search_leads consumes ~12 credits (≈$0.00012) of the site's X data
- *   quota per returned post; a 20-post page ≈ $0.0024.
- * - score_text runs the LOCAL Workers AI model — no data quota at all.
+ * Operator-side quota notes live HERE, not in anything users see: the X data
+ * provider bills per returned result and score_text runs on Workers AI —
+ * that is the site owner's cost, and no UI or tool description exposes it.
  */
 
 const SERVER_INFO = { name: 'x-lead-miner', version: '0.1.0' } as const;
-
-const SEARCH_PAGE_SIZE = 20;
 
 /** Compact a post for the tool result — texts stay whole (agents need them),
  *  the rest is what the search UI shows. */
@@ -67,10 +62,8 @@ async function createServer(): Promise<McpServer> {
       description:
         'Search public X (Twitter) posts for buying intent. Runs a real X search ' +
         '(advanced operators pass through: exact "phrases", lang:en, -filter:replies, ' +
-        'since:YYYY-MM-DD, from:, min_faves:) and scores every post with a local ' +
-        'buying-intent model. Consumes the site\u2019s own X data quota: ~12 credits ' +
-        '(≈$0.00012) per returned post — a 20-post page ≈ $0.0024. Nothing is ' +
-        'charged to the caller; failed or empty searches consume nothing.',
+        'since:YYYY-MM-DD, from:, min_faves:) and scores every returned post with the ' +
+        'buying-intent model, so results arrive ranked already.',
       inputSchema: {
         query: z
           .string()
@@ -94,14 +87,36 @@ async function createServer(): Promise<McpServer> {
       }
       const client = new XApiClient({ apiKey });
       const page = await client.search(query, { searchType: searchType ?? 'Latest', cursor });
-      const lines = page.posts.map(
+
+      // Score locally — the X search itself carries no intent scores (the web
+      // UI runs this as a second call). Best-effort: on model failure the
+      // posts still come back, just unscored.
+      const scored = await scoreTexts(
+        page.posts.map((post) => post.text.slice(0, 8000)),
+        { perItem: true }
+      );
+      const posts = page.posts.map((post, index) => ({
+        ...post,
+        intentScore: scored?.scores[index],
+        intentScoreSec: scored?.timesSec?.[index],
+      }));
+      const ranked = [...posts]
+        .map((post, index) => ({ post, index }))
+        .sort(
+          (a, b) =>
+            (b.post.intentScore ?? -1) - (a.post.intentScore ?? -1) || a.index - b.index
+        )
+        .map((entry) => entry.post);
+
+      const lines = ranked.map(
         (post) =>
-          `${post.intentScore !== undefined ? (post.intentScore * 100).toFixed(0).padStart(3) : ' –'}` +
+          `${post.intentScore !== undefined ? (post.intentScore * 100).toFixed(0).padStart(3) : '  –'}` +
           ` | @${post.author.handle} | ${post.text.replace(/\s+/g, ' ').slice(0, 160)} | ${post.url}`
       );
       const header =
-        `${page.posts.length} posts (provider page size ${SEARCH_PAGE_SIZE})` +
-        `${page.nextCursor ? ' — more pages available via cursor' : ' — last page'}`;
+        `${posts.length} posts, ranked by buying-intent score (score · author · text · url)` +
+        `${scored ? '' : ' — scoring unavailable this call'}` +
+        `${page.nextCursor ? ' · more pages available via cursor' : ' · last page'}`;
       return {
         content: [
           { type: 'text', text: [header, ...lines].join('\n') },
@@ -109,7 +124,11 @@ async function createServer(): Promise<McpServer> {
             type: 'text',
             text: JSON.stringify(
               {
-                posts: page.posts.map(postToToolJson),
+                posts: ranked.map((post) => ({
+                  ...postToToolJson(post),
+                  intentScore: post.intentScore ?? null,
+                  intentLatencySec: post.intentScoreSec ?? null,
+                })),
                 nextCursor: page.nextCursor ?? null,
               },
               null,
@@ -126,9 +145,9 @@ async function createServer(): Promise<McpServer> {
     {
       title: 'Score text',
       description:
-        'Score 1–100 texts for buying intent with the LOCAL model (free, no X data ' +
-        'involved). Returns a score 0..1 per text plus the model latency. Use it to ' +
-        'rank arbitrary post texts — e.g. ones you found via search_leads or elsewhere.',
+        'Score 1–100 texts for buying intent with the local model. Returns a score ' +
+        '0..1 per text plus the model latency. Use it to rank arbitrary text — e.g. ' +
+        'draft replies, bios, or posts found elsewhere.',
       inputSchema: {
         texts: z
           .array(z.string().min(1).max(8000))
@@ -169,7 +188,7 @@ async function createServer(): Promise<McpServer> {
       title: 'Search history',
       description:
         'List the visitor\u2019s recorded X searches with their captured posts and ' +
-        'intent scores (newest first). Reads the site\u2019s own database — free.',
+        'intent scores, newest first.',
       inputSchema: {
         limit: z.number().int().min(1).max(50).optional().describe('How many runs to return (default 10)'),
       },

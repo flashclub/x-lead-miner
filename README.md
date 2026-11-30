@@ -42,11 +42,11 @@ claude mcp add --transport http x-lead-miner https://x-lead-miner.ideaguard.dev/
 Claude web / desktop: Settings → Connectors → Add custom connector → paste
 `https://x-lead-miner.ideaguard.dev/api/mcp`.
 
-| tool | what it does | cost |
-| --- | --- | --- |
-| `search_leads` | X advanced-syntax search + per-post intent scores | consumes the site’s X data credits: ~$0.00012 / post |
-| `score_text` | score 1–100 arbitrary texts 0–1 | free (local model) |
-| `get_history` | recorded searches + scores | needs auth — not open yet |
+| tool | what it does |
+| --- | --- |
+| `search_leads` | X advanced-syntax search, results returned with intent scores |
+| `score_text` | score 1–100 arbitrary texts 0–1 |
+| `get_history` | recorded searches + scores (needs auth) |
 
 Stateless (no sessions), no auth yet — a token is planned before public
 exposure. Verify with `node scripts/mcp-e2e.mjs` against a running dev
