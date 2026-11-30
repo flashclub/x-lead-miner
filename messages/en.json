@@ -158,6 +158,10 @@
     "hoursAgo": "{n}h ago",
     "daysAgo": "{n}d ago"
   },
+  "actions": {
+    "copy": "Copy",
+    "copied": "Copied"
+  },
   "themeToggle": {
     "label": "Toggle color theme"
   },

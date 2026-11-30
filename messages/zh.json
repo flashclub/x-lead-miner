@@ -158,6 +158,10 @@
     "hoursAgo": "{n} 小时前",
     "daysAgo": "{n} 天前"
   },
+  "actions": {
+    "copy": "复制",
+    "copied": "已复制"
+  },
   "themeToggle": {
     "label": "切换明暗主题"
   },

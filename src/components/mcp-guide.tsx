@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
+import { CodeBlock } from '@/components/ui/code-block';
+import { CopyButton } from '@/components/ui/copy-button';
 import { Tabs, type TabItem } from '@/components/ui/tabs';
 
 /**
@@ -30,7 +32,10 @@ export function McpGuide({ url }: { url: string }) {
     <>
       <Card className="p-5">
         <h2 className="font-display text-lg font-semibold">{t('connectTitle')}</h2>
-        <p className="mt-2 font-mono text-sm font-medium text-accent">{url}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <code className="min-w-0 break-all font-mono text-sm font-medium text-accent">{url}</code>
+          <CopyButton value={url} withText />
+        </div>
         <div className="mt-4">
           <Tabs ariaLabel={t('guideTabsLabel')} tabs={agents} value={agent} onChange={setAgent} />
         </div>
@@ -40,15 +45,11 @@ export function McpGuide({ url }: { url: string }) {
               <li>{t('ccStep1')}</li>
               <li>
                 {t('ccStep2')}
-                <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
-                  <code>{`claude mcp add --transport http x-lead-miner ${url}`}</code>
-                </pre>
+                <CodeBlock code={`claude mcp add --transport http x-lead-miner ${url}`} />
               </li>
               <li>
                 {t('ccStep3')}
-                <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
-                  <code>{'claude mcp list'}</code>
-                </pre>
+                <CodeBlock code="claude mcp list" />
               </li>
               <li>{t('ccStep4')}</li>
             </ol>
@@ -64,28 +65,19 @@ export function McpGuide({ url }: { url: string }) {
             <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed text-text-muted">
               <li>
                 {t('piStep1')}
-                <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
-                  <code>{`pi mcp add x-lead-miner --url ${url}`}</code>
-                </pre>
+                <CodeBlock code={`pi mcp add x-lead-miner --url ${url}`} />
               </li>
               <li>
                 {t('piStep2')}
-                <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
-                  <code>{'pi mcp list'}</code>
-                </pre>
+                <CodeBlock code="pi mcp list" />
               </li>
               <li>{t('piStep3')}</li>
               <li>
                 {t('piAdapterNote')}
-                <pre className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-sm text-text">
-                  <code>
-                    {JSON.stringify(
-                      { mcpServers: { 'x-lead-miner': { url } } },
-                      null,
-                      2
-                    )}
-                  </code>
-                </pre>
+                <CodeBlock
+                  code={JSON.stringify({ mcpServers: { 'x-lead-miner': { url } } }, null, 2)}
+                  ariaLabel={t('piFileNote')}
+                />
                 <p className="mt-1 text-sm text-text-subtle">{t('piFileNote')}</p>
               </li>
             </ol>

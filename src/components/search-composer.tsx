@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { SelectMenu, type SelectMenuOption } from '@/components/ui/select-menu';
 import { ToggleChip } from '@/components/ui/toggle-chip';
+import { CopyButton } from '@/components/ui/copy-button';
 import type { SearchType } from '@/lib/x-api';
 
 /** The composer only offers the two orderings the search route exposes. */
@@ -212,10 +213,14 @@ export function SearchComposer({
         </Button>
       </div>
 
-      {/* transparent preview of the composed query */}
-      <p className="truncate font-mono text-sm text-text-subtle" title={preview}>
-        {t('previewLabel')}: {preview}
-      </p>
+      {/* transparent preview of the composed query — one click copies the
+          raw query for pasting into X's own advanced search */}
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 truncate font-mono text-sm text-text-subtle" title={preview}>
+          {t('previewLabel')}: {preview}
+        </p>
+        <CopyButton value={query} withText />
+      </div>
     </form>
   );
 }
