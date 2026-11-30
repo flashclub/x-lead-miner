@@ -5,11 +5,11 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { SelectMenu, type SelectMenuOption } from '@/components/ui/select-menu';
+import { ToggleChip } from '@/components/ui/toggle-chip';
 import type { SearchType } from '@/lib/x-api';
 
 /** The composer only offers the two orderings the search route exposes. */
 type ComposerSearchType = Extract<SearchType, 'Latest' | 'Top'>;
-import { cn } from '@/lib/cn';
 
 /**
  * Zero-learning-cost search composer: the visitor picks an intent phrase chip,
@@ -116,74 +116,72 @@ export function SearchComposer({
     onSearch(query, searchType);
   }
 
+  // Two control rows rather than four stacked blocks: the card is wide, so
+  // everything that can sit side by side does, and labels that would only
+  // occupy a line of their own move into placeholders / inline text.
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* intent phrase chips — the "formula" becomes a single click */}
-      <div>
-        <p className="mb-1.5 text-sm font-medium text-text-subtle">{t('phraseLabel')}</p>
-        <div className="flex flex-wrap gap-2">
-          {phraseOptions.map(({ key, label }) => {
-            const active = phraseKey === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setPhraseKey(key)}
-                className={cn(
-                  'rounded-full border px-3 py-1.5 text-sm transition-colors',
-                  active
-                    ? 'border-accent bg-accent-soft font-medium text-accent'
-                    : 'border-border bg-surface text-text-muted hover:border-border-strong hover:text-text'
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            aria-pressed={phraseKey === 'custom'}
+    <form onSubmit={handleSubmit} className="space-y-3">
+      {/* row 1 — intent phrase chips, with the result ordering at the far end */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-sm font-medium text-text-subtle">{t('phraseLabel')}</span>
+        <div className="flex min-w-0 flex-wrap gap-2">
+          {phraseOptions.map(({ key, label }) => (
+            <ToggleChip
+              key={key}
+              shape="pill"
+              pressed={phraseKey === key}
+              onClick={() => setPhraseKey(key)}
+            >
+              {label}
+            </ToggleChip>
+          ))}
+          <ToggleChip
+            shape="pill"
+            pressed={phraseKey === 'custom'}
             onClick={() => setPhraseKey('custom')}
-            className={cn(
-              'rounded-full border px-3 py-1.5 text-sm transition-colors',
-              phraseKey === 'custom'
-                ? 'border-accent bg-accent-soft font-medium text-accent'
-                : 'border-border bg-surface text-text-muted hover:border-border-strong hover:text-text'
-            )}
           >
             ✎ {t('custom')}
-          </button>
+          </ToggleChip>
         </div>
-        {phraseKey === 'custom' && (
-          <input
-            type="text"
-            value={customPhrase}
-            onChange={(event) => setCustomPhrase(event.target.value)}
-            placeholder={t('customPlaceholder')}
-            autoFocus
-            className="mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+        <div className="ml-auto">
+          <Segmented
+            ariaLabel={t('sortLabel')}
+            value={searchType}
+            options={[
+              [t('sortLatest'), 'Latest'],
+              [t('sortTop'), 'Top'],
+            ]}
+            onChange={setSearchType}
           />
-        )}
+        </div>
       </div>
-
-      {/* optional topic keyword */}
-      <div>
-        <label htmlFor="composer-topic" className="mb-1.5 block text-sm font-medium text-text-subtle">
-          {t('topicLabel')}
-        </label>
+      {phraseKey === 'custom' && (
         <input
-          id="composer-topic"
           type="text"
-          value={topic}
-          onChange={(event) => setTopic(event.target.value)}
-          placeholder={t('topicPlaceholder')}
-          className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+          value={customPhrase}
+          onChange={(event) => setCustomPhrase(event.target.value)}
+          placeholder={t('customPlaceholder')}
+          autoFocus
+          className="w-full max-w-md rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
         />
-      </div>
+      )}
 
-      {/* filters — every default is sane, nothing here is required */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {/* row 2 — optional topic keyword, the filters (every default is sane),
+          and the submit button */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-[16rem] flex-1">
+          <label htmlFor="composer-topic" className="sr-only">
+            {t('topicLabel')}
+          </label>
+          <input
+            id="composer-topic"
+            type="text"
+            value={topic}
+            onChange={(event) => setTopic(event.target.value)}
+            placeholder={t('topicPlaceholder')}
+            className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+          />
+        </div>
         <SelectMenu
           ariaLabel={t('filterTime')}
           value={timeframe}
@@ -202,42 +200,22 @@ export function SearchComposer({
           options={langOptions}
           onChange={(value) => setLangEn(value === 'en')}
         />
-        <button
-          type="button"
-          aria-pressed={excludeReplies}
+        <ToggleChip
+          pressed={excludeReplies}
           onClick={() => setExcludeReplies((current) => !current)}
-          className={cn(
-            'rounded-md border px-2.5 py-1.5 text-sm transition-colors',
-            excludeReplies
-              ? 'border-accent bg-accent-soft text-accent'
-              : 'border-border bg-surface text-text-muted hover:border-border-strong hover:text-text'
-          )}
         >
           {excludeReplies ? '✓ ' : ''}
           {t('excludeReplies')}
-        </button>
-        <div className="ml-auto">
-          <Segmented
-            ariaLabel={t('sortLabel')}
-            value={searchType}
-            options={[
-              [t('sortLatest'), 'Latest'],
-              [t('sortTop'), 'Top'],
-            ]}
-            onChange={setSearchType}
-          />
-        </div>
-      </div>
-
-      {/* submit + transparent preview of the composed query */}
-      <div className="flex items-center gap-3">
+        </ToggleChip>
         <Button type="submit" disabled={disabled}>
           {disabled ? t('searching') : t('search')}
         </Button>
-        <p className="min-w-0 flex-1 truncate font-mono text-sm text-text-subtle" title={preview}>
-          {t('previewLabel')}: {preview}
-        </p>
       </div>
+
+      {/* transparent preview of the composed query */}
+      <p className="truncate font-mono text-sm text-text-subtle" title={preview}>
+        {t('previewLabel')}: {preview}
+      </p>
     </form>
   );
 }

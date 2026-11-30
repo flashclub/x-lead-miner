@@ -1,41 +1,39 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useMemo, useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { BoardAlert, BoardEmpty, StatusLine } from '@/components/board-ui';
+import { LeadTable } from '@/components/lead-table';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
+import { SelectMenu, type SelectMenuOption } from '@/components/ui/select-menu';
+import { Tabs } from '@/components/ui/tabs';
+import { ToggleChip } from '@/components/ui/toggle-chip';
 import { LoginRequiredModal } from '@/components/login-required-modal';
 import { SearchComposer } from '@/components/search-composer';
+import { leadSnapshot, type BoardRow } from '@/lib/board';
+import { cn } from '@/lib/cn';
+import {
+  applyResultFilters,
+  countActiveFilters,
+  NO_FILTERS,
+  type ResultFilters,
+} from '@/lib/result-filters';
+import { useSavedLeads } from '@/lib/use-saved-leads';
 import type { XPost } from '@/lib/x-api';
 
 type SearchType = 'Latest' | 'Top';
+
+/** The two search modes behind the tab switch. */
+type SearchMode = 'noProduct' | 'withProduct';
 
 const DEFAULT_RAW_QUERY = '"anyone recommend" lang:en -filter:replies';
 
 /** Server-reported free-quota state. `limit` is null for signed-in users
  *  (no cap until billing exists). */
 type Quota = { used: number; limit: number | null; loggedIn: boolean };
-
-function fmtCount(count: number | undefined): string {
-  if (count === undefined) return '–';
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}k`;
-  return String(count);
-}
-
-// Module-level on purpose: Date.now() is impure and must not run during
-// render (react-hooks/purity). The translator is injected from the component.
-type TimeAgoT = ((key: 'minutesAgo' | 'hoursAgo' | 'daysAgo', values: { n: number }) => string);
-
-function timeAgo(iso: string | undefined, t: TimeAgoT): string {
-  if (!iso) return '';
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-  if (seconds < 3600) return t('minutesAgo', { n: Math.max(1, Math.floor(seconds / 60)) });
-  if (seconds < 86_400) return t('hoursAgo', { n: Math.floor(seconds / 3600) });
-  return t('daysAgo', { n: Math.floor(seconds / 86_400) });
-}
 
 /** Report async model scores back to the stored history run (fire-and-forget
  *  — history is secondary and must never surface as a search error). */
@@ -53,10 +51,31 @@ function reportScores(runId: string, batch: XPost[], scores: number[], timesSec?
     }),
   }).catch(() => {});
 }
+
+/** The shared board table renders a post as its author + evidence row. */
+function postToRow(post: XPost): BoardRow {
+  return {
+    id: post.id,
+    handle: post.author.handle,
+    name: post.author.name,
+    verified: post.author.verified,
+    followers: post.author.followers,
+    text: post.text,
+    url: post.url,
+    createdAtIso: post.createdAtIso,
+    score: post.intentScore ?? null,
+    scoreSec: post.intentScoreSec ?? null,
+    favorites: post.metrics.favorites,
+    replies: post.metrics.replies,
+    views: post.metrics.views,
+  };
+}
+
 export function LeadSearch({
   initialQuota = null,
   initialGateOpen = false,
   enabledProviders = [],
+  savedHandles = [],
 }: {
   /** Server-computed usage, pre-set when the visitor already hit the gate. */
   initialQuota?: Quota | null;
@@ -64,19 +83,29 @@ export function LeadSearch({
    *  the modal opens on page load instead of waiting for a failed search. */
   initialGateOpen?: boolean;
   enabledProviders?: readonly string[];
+  /** Handles already in the visitor's lead list (线索库) — their rows start ★. */
+  savedHandles?: readonly string[];
 }) {
   const t = useTranslations('leadSearch');
+  const board = useTranslations('board');
+  const locale = useLocale();
   const [posts, setPosts] = useState<XPost[]>([]);
   const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
-  const [scoringSec, setScoringSec] = useState<string | null>(null);
+  /** Model time spent on the CURRENT result list: the batches' wall-clock
+   *  totals summed across "Load more" pages, with how many posts they scored.
+   *  Reset by a new search; null until the first batch lands. */
+  const [scoring, setScoring] = useState<{ elapsedSec: number; scored: number } | null>(null);
   const [scoringPending, setScoringPending] = useState(false);
   const [quota, setQuota] = useState<Quota | null>(initialQuota);
   const [showLoginModal, setShowLoginModal] = useState(initialGateOpen);
   const searchSeqRef = useRef(0);
+  /** Scoring batches in flight for the current list — pages already on screen
+   *  keep scoring while "Load more" appends the next one. */
+  const scoringInFlightRef = useRef(0);
   // Composer mode (default) vs raw-syntax mode for power users.
   const [advanced, setAdvanced] = useState(false);
   const [rawQuery, setRawQuery] = useState(DEFAULT_RAW_QUERY);
@@ -86,18 +115,41 @@ export function LeadSearch({
     query: DEFAULT_RAW_QUERY,
     type: 'Latest',
   });
-  /** The stored history run for the CURRENT result page — scores merge into it. */
-  const runIdRef = useRef<string | null>(null);
-  // Product-URL mode (left card): interface only — the server side is not
-  // built yet, so submitting shows a heads-up instead of a request.
+  // Product-URL mode: interface only — the server side is not built yet, so
+  // submitting shows a heads-up instead of a request.
   const [productUrl, setProductUrl] = useState('');
   const [showProductHint, setShowProductHint] = useState(false);
+  // Which of the two search modes the tab switch shows. "No product" is the
+  // live capability, so it opens there.
+  const [mode, setMode] = useState<SearchMode>('noProduct');
+  // Advanced filters over the loaded results — collapsed until asked for.
+  const [filters, setFilters] = useState<ResultFilters>(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // Saved leads (线索库): one optimistic toggle for every board.
+  const saved = useSavedLeads(savedHandles);
+  // The board table (shared with /history and /leads) owns the sorting: score
+  // high → low by default, toggled in the column headers. It is derived from
+  // `posts`, so the list re-ranks the moment scores land, and "Load more"
+  // posts join unscored (sinking to the end) until their score arrives.
+  const allRows = useMemo(() => posts.map(postToRow), [posts]);
+  const activeFilterCount = countActiveFilters(filters);
+  const rows = useMemo(
+    () =>
+      activeFilterCount === 0
+        ? allRows
+        : applyResultFilters(allRows, filters, saved.savedHandles),
+    [allRows, filters, activeFilterCount, saved.savedHandles]
+  );
+
+  const setFilter = <K extends keyof ResultFilters>(key: K, value: ResultFilters[K]) =>
+    setFilters((current) => ({ ...current, [key]: value }));
 
   // Results render immediately; scores stream in asynchronously per batch,
   // each post carrying its OWN model latency (per-item timing server-side).
   // searchSeqRef guards against stale responses when a new search starts.
-  async function scoreBatch(seq: number, batch: XPost[]) {
+  async function scoreBatch(seq: number, batch: XPost[], runId: string | null) {
     if (batch.length === 0) return;
+    scoringInFlightRef.current += 1;
     setScoringPending(true);
     try {
       const response = await fetch('/api/leads/score', {
@@ -128,28 +180,50 @@ export function LeadSearch({
             : post;
         })
       );
-      // History: merge the model scores into the stored run (see /history).
-      // The run id comes from the SEARCH response (runIdRef), not this one.
-      if (runIdRef.current) {
-        reportScores(runIdRef.current, batch, data.scores, data.timesSec);
+      // History: merge the model scores into the run this page was recorded
+      // under (see /history). The run id comes from the SEARCH response, not
+      // this one — carried per page, so each "Load more" page keeps its own.
+      if (runId) {
+        reportScores(runId, batch, data.scores, data.timesSec);
       }
-      if (typeof data.elapsedSec === 'number') {
-        setScoringSec(data.elapsedSec.toFixed(4));
+      // The model scores one post at a time, so the batch's wall clock ÷ its
+      // size is the honest per-post cost. The sidecar may omit the total —
+      // then the per-post latencies it did report are summed instead.
+      const batchSec =
+        typeof data.elapsedSec === 'number'
+          ? data.elapsedSec
+          : Array.isArray(data.timesSec)
+            ? data.timesSec.reduce((sum, sec) => sum + (typeof sec === 'number' ? sec : 0), 0)
+            : null;
+      if (batchSec !== null && Number.isFinite(batchSec)) {
+        setScoring((current) => ({
+          elapsedSec: (current?.elapsedSec ?? 0) + batchSec,
+          scored: (current?.scored ?? 0) + batch.length,
+        }));
       }
     } catch {
       // scoring is best-effort — never surface it as a search error
     } finally {
-      if (searchSeqRef.current === seq) setScoringPending(false);
+      if (searchSeqRef.current === seq) {
+        scoringInFlightRef.current -= 1;
+        if (scoringInFlightRef.current === 0) setScoringPending(false);
+      }
     }
   }
 
   async function runSearch(append: boolean, cursor?: string) {
     const { query, type } = lastSearchRef.current;
     if (!query.trim() || (!append && loading) || loadingMore) return;
-    searchSeqRef.current += 1;
     if (append) {
+      // "Load more" must NOT supersede the batches still scoring — dropping
+      // their scores would sink those posts for good under a score sort.
       setLoadingMore(true);
     } else {
+      // A new search does: results already scoring belong to the old list.
+      searchSeqRef.current += 1;
+      scoringInFlightRef.current = 0;
+      setScoringPending(false);
+      setScoring(null);
       setLoading(true);
     }
     setError(null);
@@ -172,12 +246,12 @@ export function LeadSearch({
         return;
       }
       if (data.quota) setQuota(data.quota);
-      runIdRef.current = data.runId ?? null;
+      const runId = data.runId ?? null;
       const fresh = data.posts;
       setPosts((current) => (append ? [...current, ...fresh] : fresh));
       setNextCursor(data.nextCursor);
       setHasSearched(true);
-      void scoreBatch(searchSeqRef.current, fresh);
+      void scoreBatch(searchSeqRef.current, fresh, runId);
     } catch {
       setError(t('requestFailed'));
     } finally {
@@ -193,57 +267,46 @@ export function LeadSearch({
     void runSearch(false);
   }
 
+  const anyOption = { label: t('filterAny'), value: 'any' };
+  const minScoreOptions: SelectMenuOption<string>[] = [
+    anyOption,
+    { label: '50+', value: '50' },
+    { label: '70+', value: '70' },
+    { label: '80+', value: '80' },
+    { label: '90+', value: '90' },
+  ];
+  const minFollowersOptions: SelectMenuOption<string>[] = [
+    anyOption,
+    { label: '100+', value: '100' },
+    { label: '1k+', value: '1000' },
+    { label: '10k+', value: '10000' },
+  ];
+  const maxAgeOptions: SelectMenuOption<string>[] = [
+    anyOption,
+    { label: t('filterWithin24h'), value: '24' },
+    { label: t('filterWithin3d'), value: '72' },
+    { label: t('filterWithin7d'), value: '168' },
+  ];
+
   return (
     <div className="space-y-4">
-      {/* two modes side by side: product-URL mining (UI first) and the live
-          phrase composer. The grid collapses to one column on small screens. */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* —— 有产品：paste a product URL (interface only, server later) —— */}
-        <Card className="flex flex-col p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-semibold">{t('withProductTitle')}</h2>
-            <Badge className="border-accent text-accent">{t('comingSoonBadge')}</Badge>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-text-muted">{t('withProductHint')}</p>
-          <label
-            htmlFor="product-url"
-            className="mt-3 block text-sm font-medium text-text-subtle"
-          >
-            {t('productUrlLabel')}
-          </label>
-          <input
-            id="product-url"
-            type="url"
-            value={productUrl}
-            onChange={(event) => {
-              setProductUrl(event.target.value);
-              setShowProductHint(false);
-            }}
-            placeholder={t('productUrlPlaceholder')}
-            className="mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+      {/* two search modes behind ONE tab switch (the Aceternity Tabs recipe):
+          the live phrase composer, and product-URL mining (interface only —
+          the server side is not built yet) */}
+      <Card className="p-4">
+        {/* tabs on the left, the raw-syntax switch at the far end — the panel
+            below stays as short as the width allows */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <Tabs<SearchMode>
+            ariaLabel={t('modeTabsLabel')}
+            tabs={[
+              { value: 'noProduct', label: t('noProductTitle') },
+              { value: 'withProduct', label: t('withProductTitle') },
+            ]}
+            value={mode}
+            onChange={setMode}
           />
-          <div className="mt-auto pt-4">
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-full"
-              disabled={loading || productUrl.trim().length === 0}
-              onClick={() => setShowProductHint(true)}
-            >
-              {loading ? t('searching') : t('search')}
-            </Button>
-            {showProductHint && (
-              <p className="mt-2 text-sm leading-relaxed text-text-subtle">
-                {t('comingSoonHint')}
-              </p>
-            )}
-          </div>
-        </Card>
-
-        {/* —— 没有产品：the live composer (current capability) —— */}
-        <Card className="relative flex flex-col p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-sm font-semibold">{t('noProductTitle')}</h2>
+          {mode === 'noProduct' && (
             <button
               type="button"
               onClick={() => setAdvanced((current) => !current)}
@@ -251,38 +314,77 @@ export function LeadSearch({
             >
               {advanced ? t('standardMode') : t('advancedMode')}
             </button>
+          )}
+        </div>
+        {mode === 'withProduct' ? (
+          <div className="mt-3 space-y-3" role="tabpanel">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-sm leading-relaxed text-text-muted">{t('withProductHint')}</p>
+              <Badge className="shrink-0 border-accent text-accent">{t('comingSoonBadge')}</Badge>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <label
+                  htmlFor="product-url"
+                  className="block text-sm font-medium text-text-subtle"
+                >
+                  {t('productUrlLabel')}
+                </label>
+                <input
+                  id="product-url"
+                  type="url"
+                  value={productUrl}
+                  onChange={(event) => {
+                    setProductUrl(event.target.value);
+                    setShowProductHint(false);
+                  }}
+                  placeholder={t('productUrlPlaceholder')}
+                  className="mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                className="sm:shrink-0 sm:w-auto"
+                disabled={loading || productUrl.trim().length === 0}
+                onClick={() => setShowProductHint(true)}
+              >
+                {loading ? t('searching') : t('search')}
+              </Button>
+            </div>
+            {showProductHint && (
+              <p className="text-sm leading-relaxed text-text-subtle">{t('comingSoonHint')}</p>
+            )}
           </div>
-          <div className="mt-3 flex-1">
+        ) : (
+          <div className="mt-3" role="tabpanel">
             {advanced ? (
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
                   handleSearch(rawQuery, rawType);
                 }}
-                className="space-y-2"
+                className="flex flex-wrap items-center gap-2"
               >
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="text"
-                    value={rawQuery}
-                    onChange={(event) => setRawQuery(event.target.value)}
-                    placeholder={t('placeholder')}
-                    className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
-                  />
-                  <Segmented
-                    ariaLabel={t('ordering')}
-                    value={rawType}
-                    options={[
-                      [t('sortLatest'), 'Latest'],
-                      [t('sortTop'), 'Top'],
-                    ]}
-                    onChange={setRawType}
-                  />
-                </div>
+                <input
+                  type="text"
+                  value={rawQuery}
+                  onChange={(event) => setRawQuery(event.target.value)}
+                  placeholder={t('placeholder')}
+                  className="min-w-[16rem] flex-1 rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+                />
+                <Segmented
+                  ariaLabel={t('ordering')}
+                  value={rawType}
+                  options={[
+                    [t('sortLatest'), 'Latest'],
+                    [t('sortTop'), 'Top'],
+                  ]}
+                  onChange={setRawType}
+                />
                 <Button
                   type="submit"
                   variant="secondary"
-                  className="w-full"
                   disabled={loading || !rawQuery.trim()}
                 >
                   {loading ? t('searching') : t('search')}
@@ -292,8 +394,8 @@ export function LeadSearch({
               <SearchComposer onSearch={handleSearch} disabled={loading} />
             )}
           </div>
-        </Card>
-      </div>
+        )}
+      </Card>
 
       {error && (
         <div className="rounded-md border border-border-strong bg-surface px-4 py-3 text-sm text-text">
@@ -302,93 +404,162 @@ export function LeadSearch({
       )}
 
       {hasSearched && posts.length === 0 && !loading && !error && (
-        <Card>
-          <p className="text-sm text-text-muted">{t('empty')}</p>
-        </Card>
+        <BoardEmpty>{t('empty')}</BoardEmpty>
       )}
 
       {posts.length > 0 && (
         <div className="space-y-3" aria-live="polite">
-          {quota && (
-            <p className="font-mono text-sm text-text-subtle">
-              {quota.limit
-                ? t('quotaUsageAnon', { used: quota.used, limit: quota.limit })
-                : t('quotaUsage', { used: quota.used })}
-            </p>
-          )}
-          {(scoringPending || scoringSec) && (
-            <p className="font-mono text-sm text-text-subtle" role="status">
-              {scoringPending
-                ? t('scoringInProgress')
-                : t('scoringTime', { sec: scoringSec ?? '0.0000' })}
-            </p>
-          )}
-          {posts.map((post) => (
-            <Card key={post.id} className="p-5">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                {post.author.name && <span className="font-medium">{post.author.name}</span>}
-                {post.author.handle && (
-                  <a
-                    href={`https://x.com/${post.author.handle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono text-sm text-text-muted hover:text-text"
-                  >
-                    @{post.author.handle}
-                  </a>
-                )}
-                {post.author.verified && (
-                  <span aria-label={t('verified')} className="font-mono text-sm text-accent">
-                    ✓
-                  </span>
-                )}
-                <span className="text-sm text-text-subtle">
-                  {fmtCount(post.author.followers)} {t('followers')}
+          {/* ONE status line: usage · scoring time (total, posts, per-post
+              average) · filter effect · in-progress marker */}
+          <StatusLine
+            segments={[
+              quota
+                ? quota.limit
+                  ? t('quotaUsageAnon', { used: quota.used, limit: quota.limit })
+                  : t('quotaUsage', { used: quota.used })
+                : null,
+              scoring && scoring.scored > 0
+                ? t('scoringStats', {
+                    sec: scoring.elapsedSec.toFixed(4),
+                    n: scoring.scored,
+                    avg: (scoring.elapsedSec / scoring.scored).toFixed(4),
+                  })
+                : null,
+              activeFilterCount > 0
+                ? t('filtersSummary', { shown: rows.length, total: allRows.length })
+                : null,
+              scoringPending ? t('scoringInProgress') : null,
+            ]}
+          />
+          {saved.failed && <BoardAlert>{board('leadActionFailed')}</BoardAlert>}
+
+          {/* advanced filters over the LOADED results — collapsed until asked
+              for; the badge counts the controls that are set */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="result-filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+              className={cn(
+                'rounded-md border px-3 py-1.5 text-sm transition-colors',
+                filtersOpen || activeFilterCount > 0
+                  ? 'border-accent bg-accent-soft text-accent'
+                  : 'border-border bg-surface text-text-muted hover:border-border-strong hover:text-text'
+              )}
+            >
+              {t('filtersToggle')}
+              {activeFilterCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-accent px-1.5 font-mono text-accent-fg">
+                  {activeFilterCount}
                 </span>
-                {post.intentScore !== undefined && (
-                  <>
-                    <span
-                      title={t('scoreTitle')}
-                      className={`rounded bg-accent-soft px-1.5 font-mono text-sm ${
-                        post.intentScore >= 0.7 ? 'text-accent' : 'text-text-muted'
-                      }`}
-                    >
-                      score {(post.intentScore * 100).toFixed(0)}
-                    </span>
-                    {post.intentScoreSec !== undefined && (
-                      <span
-                        title={t('scoreTimeTitle')}
-                        className="font-mono text-sm text-text-subtle"
-                      >
-                        {post.intentScoreSec.toFixed(4)}s
-                      </span>
-                    )}
-                  </>
-                )}
-                <span className="ml-auto font-mono text-sm text-text-subtle">
-                  {timeAgo(post.createdAtIso, t)}
-                </span>
+              )}
+              <span aria-hidden="true" className="ml-1">
+                {filtersOpen ? '▴' : '▾'}
+              </span>
+            </button>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilters(NO_FILTERS)}
+                className="text-sm text-text-subtle transition-colors hover:text-text"
+              >
+                {t('filtersClear')}
+              </button>
+            )}
+          </div>
+
+          {filtersOpen && (
+            <div
+              id="result-filters"
+              className="space-y-4 rounded-md border border-border bg-surface p-4"
+            >
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <SelectMenu
+                  ariaLabel={t('filterMinScore')}
+                  value={filters.minScore === null ? 'any' : String(filters.minScore * 100)}
+                  options={minScoreOptions}
+                  // options are percentages, scores are 0..1
+                  onChange={(value) => setFilter('minScore', value === 'any' ? null : Number(value) / 100)}
+                />
+                <SelectMenu
+                  ariaLabel={t('filterMinFollowers')}
+                  value={filters.minFollowers === null ? 'any' : String(filters.minFollowers)}
+                  options={minFollowersOptions}
+                  onChange={(value) =>
+                    setFilter('minFollowers', value === 'any' ? null : Number(value))
+                  }
+                />
+                <SelectMenu
+                  ariaLabel={t('filterMaxAge')}
+                  value={filters.maxAgeHours === null ? 'any' : String(filters.maxAgeHours)}
+                  options={maxAgeOptions}
+                  onChange={(value) =>
+                    setFilter('maxAgeHours', value === 'any' ? null : Number(value))
+                  }
+                />
               </div>
-              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">
-                {post.text}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-sm text-text-subtle">
-                  {fmtCount(post.metrics.favorites)} {t('favs')} ·{' '}
-                  {fmtCount(post.metrics.replies)} {t('replies')} ·{' '}
-                  {fmtCount(post.metrics.views)} {t('views')}
-                </span>
-                <a
-                  href={post.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-accent hover:underline"
+              <div className="flex flex-wrap gap-2">
+                <ToggleChip
+                  pressed={filters.verifiedOnly}
+                  onClick={() => setFilter('verifiedOnly', !filters.verifiedOnly)}
                 >
-                  {t('openOnX')}
-                </a>
+                  {t('filterVerifiedOnly')}
+                </ToggleChip>
+                <ToggleChip
+                  pressed={filters.onePerAuthor}
+                  onClick={() => setFilter('onePerAuthor', !filters.onePerAuthor)}
+                >
+                  {t('filterOnePerAuthor')}
+                </ToggleChip>
+                <ToggleChip
+                  pressed={filters.hideSaved}
+                  onClick={() => setFilter('hideSaved', !filters.hideSaved)}
+                >
+                  {t('filterHideSaved')}
+                </ToggleChip>
               </div>
-            </Card>
-          ))}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm text-text-subtle">
+                  {t('filterInclude')}
+                  <input
+                    type="text"
+                    value={filters.includeWords}
+                    onChange={(event) => setFilter('includeWords', event.target.value)}
+                    placeholder={t('filterIncludePlaceholder')}
+                    className="mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+                  />
+                </label>
+                <label className="block text-sm text-text-subtle">
+                  {t('filterExclude')}
+                  <input
+                    type="text"
+                    value={filters.excludeWords}
+                    onChange={(event) => setFilter('excludeWords', event.target.value)}
+                    placeholder={t('filterExcludePlaceholder')}
+                    className="mt-1.5 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-subtle focus:border-border-strong"
+                  />
+                </label>
+              </div>
+              <p className="text-sm text-text-subtle">{t('filtersNote')}</p>
+            </div>
+          )}
+
+          {rows.length === 0 ? (
+            <BoardEmpty>{t('filtersEmpty')}</BoardEmpty>
+          ) : (
+            /* the board every view shares — sorting lives in its headers, the
+               star saves the author to the lead list */
+            <LeadTable
+              ariaLabel={t('resultTableLabel')}
+              rows={rows}
+              savedHandles={saved.savedHandles}
+              onToggleSaved={(row) =>
+                void saved.toggle(leadSnapshot(row, lastSearchRef.current.query))
+              }
+              locale={locale}
+            />
+          )}
         </div>
       )}
 

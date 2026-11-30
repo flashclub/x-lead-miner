@@ -1,16 +1,17 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Card } from '@/components/ui/card';
+import { BoardEmpty } from '@/components/board-ui';
 import { HistoryView, type HistoryRun } from '@/components/history-view';
+import { listSavedHandles } from '@/lib/leads';
 import { listRuns, readUserIdentity } from '@/lib/user';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Per-user search history (anonymous cookie identity or account — see
- * src/lib/user.ts). Server component reads the runs; the tab/sort
- * interactivity lives in HistoryView. First-time visitors (no rows) get an
- * empty state instead of a row — user rows are only created when a search is
- * recorded.
+ * src/lib/user.ts). Server component reads the runs; the tab / delete /
+ * save-lead interactivity lives in HistoryView. First-time visitors (no rows)
+ * get an empty state instead of a row — user rows are only created when a
+ * search is recorded.
  */
 export default async function HistoryPage({
   params,
@@ -27,9 +28,11 @@ export default async function HistoryPage({
       <div>
         <h1 className="font-display text-2xl font-bold tracking-tight">{t('title')}</h1>
         <p className="mt-2 text-text-muted">{t('subtitle')}</p>
-        <Card className="mt-6">
-          <p className="text-sm text-text-muted">{t('empty')}</p>
-        </Card>
+        <div className="mt-6">
+          <BoardEmpty ctaHref="/dashboard" ctaLabel={t('emptyCta')}>
+            {t('empty')}
+          </BoardEmpty>
+        </div>
       </div>
     );
   }
@@ -38,6 +41,8 @@ export default async function HistoryPage({
   // degrade to the empty state like every other failure.
   const runs: HistoryRun[] = [];
   let usage = { searches: 0, scored: 0 };
+  // Authors already in the lead list, so their rows start ★.
+  let savedHandles: string[] = [];
   try {
     // sqlite datetimes are UTC without a zone suffix — tag them before Date().
     const toIso = (value: string) => `${value.replace(' ', 'T')}Z`;
@@ -56,6 +61,7 @@ export default async function HistoryPage({
         posts,
       });
     }
+    savedHandles = await listSavedHandles(identity.user.id);
     usage = { searches: identity.user.searchCount, scored: identity.user.scoredCount };
   } catch (error) {
     console.warn('[history] read failed:', error instanceof Error ? error.message : error);
@@ -66,9 +72,11 @@ export default async function HistoryPage({
       <div>
         <h1 className="font-display text-2xl font-bold tracking-tight">{t('title')}</h1>
         <p className="mt-2 text-text-muted">{t('subtitle')}</p>
-        <Card className="mt-6">
-          <p className="text-sm text-text-muted">{t('empty')}</p>
-        </Card>
+        <div className="mt-6">
+          <BoardEmpty ctaHref="/dashboard" ctaLabel={t('emptyCta')}>
+            {t('empty')}
+          </BoardEmpty>
+        </div>
       </div>
     );
   }
@@ -78,7 +86,7 @@ export default async function HistoryPage({
       <h1 className="font-display text-2xl font-bold tracking-tight">{t('title')}</h1>
       <p className="mt-2 text-text-muted">{t('subtitle')}</p>
       <div className="mt-6">
-        <HistoryView runs={runs} usage={usage} locale={locale} />
+        <HistoryView runs={runs} usage={usage} locale={locale} savedHandles={savedHandles} />
       </div>
     </div>
   );

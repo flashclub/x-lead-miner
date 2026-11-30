@@ -45,7 +45,9 @@ function rateLimited(ip: string): boolean {
 }
 
 /** Compact snapshot stored with a search run. Scores are NOT known here —
- *  they stream in asynchronously and are merged via /api/history/scores. */
+ *  they stream in asynchronously and are merged via /api/history/scores.
+ *  The author's reach and the post's engagement ride along so the history
+ *  board shows the same columns as the search results. */
 function serializePost(post: XPost): RecordedPost {
   return {
     id: post.id,
@@ -56,6 +58,11 @@ function serializePost(post: XPost): RecordedPost {
     sec: null,
     url: post.url,
     createdAtIso: post.createdAtIso,
+    verified: post.author.verified === true,
+    followers: post.author.followers,
+    favorites: post.metrics.favorites,
+    replies: post.metrics.replies,
+    views: post.metrics.views,
   };
 }
 

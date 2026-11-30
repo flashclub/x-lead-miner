@@ -3,7 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
+import { BoardAlert, BoardEmpty, StatusLine } from '@/components/board-ui';
+import { LeadTable } from '@/components/lead-table';
 import { cn } from '@/lib/cn';
+import { leadSnapshot, type BoardRow } from '@/lib/board';
+import { useSavedLeads } from '@/lib/use-saved-leads';
 
 /**
  * One row in a history tab: a compact snapshot of a captured tweet. Stored in
@@ -19,6 +23,13 @@ export interface HistoryPost {
   sec: number | null;
   url: string;
   createdAtIso: string | undefined;
+  /** Author reach + engagement. Only runs recorded after the snapshot grew
+   *  carry them — older rows simply leave those columns out. */
+  verified?: boolean;
+  followers?: number;
+  favorites?: number;
+  replies?: number;
+  views?: number;
 }
 
 export interface HistoryRun {
@@ -29,31 +40,32 @@ export interface HistoryRun {
   posts: HistoryPost[];
 }
 
-type SortDir = 'desc' | 'asc';
-type SortKey = 'score' | 'time';
-
 /**
  * History board: one tab per search term (newest first), and under each tab
- * the deduplicated posts that term has ever hit. Both the score and the post
- * date columns sort (click toggles direction; the other metric breaks ties,
- * descending). Default order is score desc — this is a lead queue, best leads
- * on top. A term can be deleted (tab ✕ → confirm), which removes its runs but
- * never touches the lifetime usage counters.
+ * the deduplicated posts that term has ever hit, on the shared board table
+ * (so sorting, the open-on-X column and 存为线索 work exactly as in search
+ * results and the lead list). A term can be deleted (tab ✕ → confirm), which
+ * removes its runs but never touches the lifetime usage counters.
  */
 export function HistoryView({
   runs,
   usage,
   locale,
+  savedHandles,
 }: {
   runs: HistoryRun[];
   usage: { searches: number; scored: number };
   locale: string;
+  /** Handles already in the visitor's lead list (线索库) — their rows start ★. */
+  savedHandles: readonly string[];
 }) {
   const t = useTranslations('history');
+  const board = useTranslations('board');
 
   // Server truth flows in via props; deletions mutate this local copy.
   const [allRuns, setAllRuns] = useState(runs);
   useEffect(() => setAllRuns(runs), [runs]);
+  const saved = useSavedLeads(savedHandles);
 
   // Tabs: distinct queries, most recently searched first.
   const tabs = useMemo(() => {
@@ -76,7 +88,6 @@ export function HistoryView({
     if (!activeQuery || !tabs.includes(activeQuery)) setActiveQuery(tabs[0]);
   }, [tabs, activeQuery]);
 
-  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'score', dir: 'desc' });
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
@@ -145,8 +156,8 @@ export function HistoryView({
                           };
                     }),
                   },
-              ),
-            );
+            ),
+          );
         } catch {
           failed = true;
         }
@@ -156,47 +167,33 @@ export function HistoryView({
     })();
   }, [allRuns]);
 
-  function toggleSort(key: SortKey) {
-    setSort((current) =>
-      current.key === key
-        ? { key, dir: current.dir === 'desc' ? 'asc' : 'desc' }
-        : { key, dir: 'desc' }
-    );
-  }
-
-  // Dedupe by tweet id across runs of this term, keeping the highest score
-  // (ties keep the newest capture). Unscored posts and missing dates sort last.
-  const posts = useMemo(() => {
-    const active = allRuns.filter((run) => run.query === activeQuery);
+  // Dedupe by tweet id across runs of this term, keeping the highest score.
+  // The board table owns the sorting (score high → low by default).
+  const rows = useMemo<BoardRow[]>(() => {
     const byId = new Map<string, HistoryPost>();
-    for (const run of active) {
+    for (const run of allRuns) {
+      if (run.query !== activeQuery) continue;
       for (const post of run.posts) {
         const existing = byId.get(post.id);
-        if (!existing || ((post.score ?? -1) > (existing.score ?? -1) && post.score !== null)) {
-          byId.set(post.id, post);
-        }
+        if (!existing || (post.score ?? -1) > (existing.score ?? -1)) byId.set(post.id, post);
       }
     }
-    const direction = sort.dir === 'desc' ? -1 : 1;
-    return [...byId.values()].sort((a, b) => {
-      const [primaryA, primaryB] =
-        sort.key === 'score'
-          ? [a.score ?? -1, b.score ?? -1]
-          : [a.createdAtIso ?? '', b.createdAtIso ?? ''];
-      if (primaryA !== primaryB) {
-        if (primaryA === '') return 1;
-        if (primaryB === '') return -1;
-        return (primaryA < primaryB ? -1 : 1) * direction;
-      }
-      // secondary: the other metric, always descending
-      const [secondaryA, secondaryB] =
-        sort.key === 'score' ? [a.createdAtIso ?? '', b.createdAtIso ?? ''] : [a.score ?? -1, b.score ?? -1];
-      if (secondaryA === secondaryB) return 0;
-      if (secondaryA === '') return 1;
-      if (secondaryB === '') return -1;
-      return (secondaryA < secondaryB ? -1 : 1) * -1;
-    });
-  }, [allRuns, activeQuery, sort]);
+    return [...byId.values()].map((post) => ({
+      id: post.id,
+      handle: post.handle,
+      name: post.name,
+      verified: post.verified,
+      followers: post.followers,
+      text: post.text,
+      url: post.url,
+      createdAtIso: post.createdAtIso,
+      score: post.score,
+      scoreSec: post.sec,
+      favorites: post.favorites,
+      replies: post.replies,
+      views: post.views,
+    }));
+  }, [allRuns, activeQuery]);
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -224,29 +221,15 @@ export function HistoryView({
   const postCountFor = (query: string) =>
     allRuns.filter((run) => run.query === query).reduce((sum, run) => sum + run.posts.length, 0);
 
-  function postDateLabel(iso: string | undefined): string {
-    if (!iso) return '–';
-    // locale conventions, year included ("Nov 26, 2026" / "2026年11月26日")
-    return new Date(iso).toLocaleDateString(locale, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  }
-
-  const arrow = (key: SortKey) =>
-    sort.key === key ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : '';
-
   return (
     <div className="space-y-4">
-      <p className="text-sm text-text-subtle" role="status">
-        {t('usage', { searches: usage.searches, posts: usage.scored })}
-      </p>
-
-      {backfillCount > 0 && (
-        <p className="text-sm text-text-subtle">{t('backfillStatus', { n: backfillCount })}</p>
-      )}
-      {backfillFailed && <p className="text-sm text-danger">{t('backfillFailed')}</p>}
+      <StatusLine
+        segments={[
+          t('usage', { searches: usage.searches, posts: usage.scored }),
+          backfillCount > 0 ? t('backfillStatus', { n: backfillCount }) : null,
+        ]}
+      />
+      {backfillFailed && <BoardAlert>{t('backfillFailed')}</BoardAlert>}
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('title')}>
         {tabs.map((query) => {
@@ -288,95 +271,22 @@ export function HistoryView({
         })}
       </div>
 
-      {deleteFailed && <p className="text-sm text-danger">{t('deleteFailed')}</p>}
+      {deleteFailed && <BoardAlert>{t('deleteFailed')}</BoardAlert>}
+      {saved.failed && <BoardAlert>{board('leadActionFailed')}</BoardAlert>}
 
-      {posts.length === 0 ? (
-        <Card>
-          <p className="text-sm text-text-muted">{t('tabEmpty')}</p>
-        </Card>
+      {rows.length === 0 ? (
+        <BoardEmpty ctaHref="/dashboard" ctaLabel={t('emptyCta')}>
+          {t('tabEmpty')}
+        </BoardEmpty>
       ) : (
-        <Card className="overflow-hidden">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-border font-mono text-xs text-text-subtle">
-                <th className="px-4 py-2.5 font-normal">{t('colPost')}</th>
-                <th className="w-24 px-2 py-2.5 font-normal">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('score')}
-                    title={t('sortTitle')}
-                    aria-label={t('sortTitle')}
-                    className="font-normal transition-colors hover:text-text"
-                  >
-                    {t('colScore')}
-                    {arrow('score')}
-                  </button>
-                </th>
-                <th className="w-36 px-4 py-2.5 font-normal">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('time')}
-                    title={t('sortTimeTitle')}
-                    aria-label={t('sortTimeTitle')}
-                    className="font-normal transition-colors hover:text-text"
-                  >
-                    {t('colTime')}
-                    {arrow('time')}
-                  </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {posts.map((post) => (
-                <tr key={post.id} className="border-b border-border/60 align-top last:border-b-0">
-                  <td className="px-4 py-3">
-                    {/* user info on its own line — never mixed into the tweet */}
-                    {post.handle && (
-                      <p className="text-sm text-text-muted">
-                        <a
-                          href={`https://x.com/${post.handle}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-mono transition-colors hover:text-text"
-                        >
-                          @{post.handle}
-                        </a>
-                      </p>
-                    )}
-                    {/* tweet text with the open-on-X link attached to it */}
-                    <p className="mt-1 text-sm leading-relaxed text-text">
-                      {post.text}{' '}
-                      <a
-                        href={post.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="whitespace-nowrap text-accent transition-colors hover:underline"
-                      >
-                        {t('openOnX')} ↗
-                      </a>
-                    </p>
-                  </td>
-                  <td className="px-2 py-3">
-                    {post.score !== undefined && post.score !== null ? (
-                      <span
-                        className={`rounded bg-accent-soft px-1.5 font-mono text-sm ${
-                          post.score >= 0.7 ? 'text-accent' : 'text-text-muted'
-                        }`}
-                      >
-                        {(post.score * 100).toFixed(0)}
-                      </span>
-                    ) : (
-                      <span className="font-mono text-sm text-text-subtle">–</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-text-muted">
-                    {postDateLabel(post.createdAtIso)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <LeadTable
+          ariaLabel={t('title')}
+          rows={rows}
+          savedHandles={saved.savedHandles}
+          // the evidence is the post; the term on the tab is where it came from
+          onToggleSaved={(row) => void saved.toggle(leadSnapshot(row, activeQuery))}
+          locale={locale}
+        />
       )}
 
       {pendingDelete !== null && (

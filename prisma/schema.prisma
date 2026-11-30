@@ -36,13 +36,13 @@ model User {
   updatedAt          DateTime  @updatedAt
 
   runs               SearchRun[]
+  leads              Lead[]
 
   @@map("x_lead_miner_user")
 }
 
 /// One executed search (query + result posts as JSON) — the row behind the
-/// history page. Kept as JSON on purpose: the product stays at two tables and
-/// a run is only ever read whole.
+/// history page. Kept as JSON on purpose: a run is only ever read whole.
 model SearchRun {
   id         String   @id @default(cuid())
   userId     String
@@ -58,4 +58,38 @@ model SearchRun {
   @@index([userId, query])
 
   @@map("x_lead_miner_search")
+}
+
+/// A saved lead ("线索库") — an X user the visitor starred in the search
+/// results. One row per (owner, handle); see migration 0003. The post that
+/// surfaced the author is snapshotted as evidence. bio / note / status are
+/// reserved for enrichment and pipeline steps.
+model Lead {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// X screen name without the leading @.
+  handle           String
+  name             String?
+  followers        Int?
+  verified         Boolean  @default(false)
+  bio              String?
+  postId           String?
+  postText         String?
+  postUrl          String?
+  postCreatedAtIso String?
+  /// Intent score 0..1 at save time.
+  score            Float?
+  /// The query that surfaced the post.
+  sourceQuery      String?
+  note             String?
+  /// "new" for now; pipeline states come later.
+  status           String   @default("new")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, handle])
+  @@index([userId, createdAt])
+
+  @@map("x_lead_miner_lead")
 }

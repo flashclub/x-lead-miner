@@ -5,6 +5,7 @@ import { Link, usePathname } from '@/i18n/navigation';
 
 const NAV_ITEMS = [
   { href: '/dashboard', labelKey: 'search' },
+  { href: '/leads', labelKey: 'leads' },
   { href: '/history', labelKey: 'history' },
   { href: '/mcp', labelKey: 'mcp' },
 ] as const;

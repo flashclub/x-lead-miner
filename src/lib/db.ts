@@ -61,6 +61,28 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS "x_lead_miner_search_userId_createdAt_idx" ON "x_lead_miner_search"("userId", "createdAt")`,
   `CREATE INDEX IF NOT EXISTS "x_lead_miner_search_userId_query_idx" ON "x_lead_miner_search"("userId", "query")`,
+  // mirror of migrations/0003_leads.sql (saved leads)
+  `CREATE TABLE IF NOT EXISTS "x_lead_miner_lead" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "handle" TEXT NOT NULL,
+    "name" TEXT,
+    "followers" INTEGER,
+    "verified" INTEGER NOT NULL DEFAULT 0,
+    "bio" TEXT,
+    "postId" TEXT,
+    "postText" TEXT,
+    "postUrl" TEXT,
+    "postCreatedAtIso" TEXT,
+    "score" REAL,
+    "sourceQuery" TEXT,
+    "note" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'new',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "x_lead_miner_lead_userId_handle_key" ON "x_lead_miner_lead"("userId", "handle")`,
+  `CREATE INDEX IF NOT EXISTS "x_lead_miner_lead_userId_createdAt_idx" ON "x_lead_miner_lead"("userId", "createdAt")`,
 ];
 
 let schemaReady: Promise<void> | null = null;

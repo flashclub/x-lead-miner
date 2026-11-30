@@ -48,6 +48,32 @@ body {
   outline-offset: 2px;
 }
 
+/* Clickable = pointer. Tailwind v4 dropped the v3 preflight rule that gave
+ * buttons a pointer cursor (they fall back to the browser's default arrow),
+ * so every control that acts on click gets it back here — once, globally,
+ * instead of `cursor-pointer` on each of them. Links already do this
+ * natively; labels of text fields are left alone (they focus, they don't act). */
+@layer base {
+  button:not(:disabled),
+  [role='button'],
+  [role='tab'],
+  [role='option'],
+  [role='radio'],
+  [role='checkbox'],
+  [role='switch'],
+  summary,
+  select,
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'],
+  input[type='file'],
+  input[type='reset'],
+  input[type='submit'],
+  input[type='button'] {
+    cursor: pointer;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Hero background effects (pure CSS, driven by theme variables).      */
 /* Themes compose --hero-glow-image / --hero-grid-image; the component */

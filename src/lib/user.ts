@@ -57,6 +57,14 @@ export interface RecordedPost {
   sec: number | null;
   url: string;
   createdAtIso: string | undefined;
+  /** Author reach + engagement, so the history board can show the same
+   *  columns as the search results. Absent on runs recorded before
+   *  2026-11-30 — readers must treat them as optional. */
+  verified?: boolean;
+  followers?: number | undefined;
+  favorites?: number | undefined;
+  replies?: number | undefined;
+  views?: number | undefined;
 }
 
 const USER_COLS =
