@@ -1,5 +1,4 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { McpGuide } from '@/components/mcp-guide';
 
@@ -30,10 +29,7 @@ export default async function McpPage({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl font-bold tracking-tight">{t('title')}</h1>
-        <Badge className="border-accent text-accent">{t('liveBadge')}</Badge>
-      </div>
+      <h1 className="font-display text-2xl font-bold tracking-tight">{t('title')}</h1>
       <p className="mt-2 max-w-3xl text-text-muted">{t('subtitle')}</p>
 
       <div className="mt-6">

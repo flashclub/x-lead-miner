@@ -286,8 +286,7 @@
   },
   "mcp": {
     "title": "MCP",
-    "liveBadge": "Live",
-    "subtitle": "Model Context Protocol — use X Lead Miner from the AI clients you already work in (Claude Code, Cursor, …). The server is live at /api/mcp over streamable HTTP.",
+    "subtitle": "Model Context Protocol — use X Lead Miner from the AI clients you already work in (Claude Code, Cursor, …). The server lives at /api/mcp over streamable HTTP.",
     "toolsTitle": "Tools",
     "toolSearch": "Search leads",
     "toolSearchDesc": "Search public X posts with advanced syntax (exact \"phrases\", lang:en, -filter:replies, from:, …); every post ships with the intent model's score.",

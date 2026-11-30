@@ -286,8 +286,7 @@
   },
   "mcp": {
     "title": "MCP",
-    "liveBadge": "已上线",
-    "subtitle": "Model Context Protocol —— 在你常用的 AI 客户端（Claude Code、Cursor 等）里直接使用 X Lead Miner。服务器已上线，地址 /api/mcp（streamable HTTP）。",
+    "subtitle": "Model Context Protocol —— 在你常用的 AI 客户端（Claude Code、Cursor 等）里直接使用 X Lead Miner。服务器地址 /api/mcp（streamable HTTP）。",
     "toolsTitle": "工具",
     "toolSearch": "线索搜索",
     "toolSearchDesc": "按 X 高级语法搜索公开帖子（支持精确短语、lang:en、-filter:replies、from: 等），每条帖子附带意向模型的评分。",
