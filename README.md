@@ -9,7 +9,7 @@ instantly, and watch a locally-trained AI model score every one of them 0–100.
 A scored, ranked lead queue — not another firehose.
 
 [![Live demo](https://img.shields.io/badge/live%20demo-x--lead--miner.ideaguard.dev-f59e0b?style=flat-square)](https://x-lead-miner.ideaguard.dev)
-[![CI & Deploy](https://img.shields.io/github/actions/workflow/status/flashclub/x-lead-miner-site/deploy.yml?branch=main&label=CI&style=flat-square)](https://github.com/flashclub/x-lead-miner-site/actions/workflows/deploy.yml)
+[![CI & Deploy](https://img.shields.io/github/actions/workflow/status/flashclub/x-lead-miner/deploy.yml?branch=main&label=CI&style=flat-square)](https://github.com/flashclub/x-lead-miner/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111111?style=flat-square)](#license)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
