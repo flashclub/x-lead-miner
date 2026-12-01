@@ -98,26 +98,17 @@ export function McpGuide({ url }: { url: string }) {
       <Card className="mt-4 p-5">
         <h2 className="font-display text-lg font-semibold">{t('tryTitle')}</h2>
         <ul className="mt-3 space-y-3">
-          <li className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="font-mono text-sm font-medium text-accent">search_leads</p>
-              <p className="mt-1 text-sm leading-relaxed text-text-muted">{t('trySearch')}</p>
-            </div>
-            <CopyButton value={t('trySearch')} className="mt-1" withText />
+          <li>
+            <p className="font-mono text-sm font-medium text-accent">search_leads</p>
+            <CodeBlock code={t('trySearch')} wrap />
           </li>
-          <li className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="font-mono text-sm font-medium text-accent">score_text</p>
-              <p className="mt-1 text-sm leading-relaxed text-text-muted">{t('tryScore')}</p>
-            </div>
-            <CopyButton value={t('tryScore')} className="mt-1" withText />
+          <li>
+            <p className="font-mono text-sm font-medium text-accent">score_text</p>
+            <CodeBlock code={t('tryScore')} wrap />
           </li>
-          <li className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="font-mono text-sm font-medium text-accent">get_history</p>
-              <p className="mt-1 text-sm leading-relaxed text-text-muted">{t('tryHistory')}</p>
-            </div>
-            <CopyButton value={t('tryHistory')} className="mt-1" withText />
+          <li>
+            <p className="font-mono text-sm font-medium text-accent">get_history</p>
+            <CodeBlock code={t('tryHistory')} wrap />
           </li>
         </ul>
         <p className="mt-3 text-sm text-text-subtle">{t('tryLocaleNote')}</p>
