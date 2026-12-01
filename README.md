@@ -1,63 +1,98 @@
+<div align="center">
+
 # X Lead Miner
 
-Real-time **buyer-intent lead mining** from X (Twitter). Type a search, get
-live posts back instantly, then a locally-trained AI model scores every post
-0–1 for buying intent — with per-post inference latency shown to 4 decimals.
+**Find people on X who are ready to buy — before your competitors do.**
 
-> Thousands of people announce their buying intentions on X every day:
-> "is there an app that…", "anyone recommend…", "I wish there was…".
-> X Lead Miner surfaces them, ranks them, and tiers them into a lead queue.
+Real-time buyer-intent mining: search X with plain intent phrases, get the posts back<br>
+instantly, and watch a locally-trained AI model score every one of them 0–100.<br>
+A scored, ranked lead queue — not another firehose.
 
-**Status**: open-source portfolio project — CI builds on GitHub Actions and
-deploys to Cloudflare Workers (free tier, no server).
+[![Live demo](https://img.shields.io/badge/live%20demo-x--lead--miner.ideaguard.dev-f59e0b?style=flat-square)](https://x-lead-miner.ideaguard.dev)
+[![CI & Deploy](https://img.shields.io/github/actions/workflow/status/flashclub/x-lead-miner-site/deploy.yml?branch=main&label=CI&style=flat-square)](https://github.com/flashclub/x-lead-miner-site/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-111111?style=flat-square)](#license)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
 
-## What it does
+<img src="docs/img/hero-banner.png" width="100%" alt="A chaotic stream of X posts passes through a glowing amber filter and resolves into ranked, glowing lead cards">
 
-- **Instant search** — X advanced operators pass straight through
-  (`"exact phrase"`, `lang:en`, `-filter:replies`, `since:YYYY-MM-DD`).
-  Results render the moment the data provider responds.
-- **Async AI scoring** — after results render, each post is scored
-  independently by a locally-trained intent model; every card shows its own
-  score badge **and its own inference latency** (e.g. `0.0891s`).
-- **Three-tier queue** — high intent (≥0.8) / mid (0.6–0.79) / watchlist
-  (<0.6), counts growing live as posts are scored.
-- **Intent Lab** — a page that exposes the ML pipeline itself: collection,
-  labeling, training and serving, with live metrics from the latest run.
-- **Browser extension** — scores tweets directly on x.com, no search API
-  involved (see below).
+**[Try the live demo](https://x-lead-miner.ideaguard.dev)** — no sign-up, free quota, works instantly
 
-## MCP server (for AI agents)
+</div>
 
-The site is also an **MCP server** (Model Context Protocol, streamable HTTP
-at `/api/mcp`) so AI clients can mine leads directly:
+<br>
 
-Zero commands for Claude Code users inside this repo: `.mcp.json` ships at
-the root and Claude Code auto-discovers it (approve on first prompt). Elsewhere:
+Every day, thousands of people post their purchase intent in public:
+*"anyone recommend a CRM"*, *"is there an app that…"*, *"looking for an agency"*.
+X's own search buries them in noise. X Lead Miner watches the phrases buyers
+actually type, scores every hit with a distilled intent model, and turns the
+firehose into a queue you can work through — replies stay yours, nothing is
+ever auto-sent.
+
+<img src="docs/img/screenshot-dashboard.png" width="100%" alt="Lead search in dark mode: intent-phrase composer on top, a table of scored posts ranked 100 → 0 below">
+
+## What's inside
+
+- **Intent-first search** — one-click intent phrase chips ("anyone recommend",
+  "alternative to", "switching from"…) plus topic keywords, timeframe,
+  min-engagement, language and reply filters; X advanced operators pass
+  straight through for power users.
+- **Async AI scoring** — results render the moment the provider responds;
+  each post is then scored independently by a distilled intent model.
+  Score badges per post, per-post latency on hover, advanced filters
+  (min score, verified only, follower floor, keyword include/exclude,
+  one-per-author) over everything on screen.
+- **Leads board & person dossier** — ★ any author to save them, then click a
+  row to open their dossier: profile, join date, bio and recent tweets — each
+  scored locally, so you can judge the person before you reply.
+- **Search history** — every run is recorded and grouped by term; scores
+  backfill automatically for anything the scorer missed.
+- **MCP server** — Claude Code, Cursor and any streamable-HTTP client can
+  mine scored leads as tools (below).
+- **Browser extension** — the same model scores tweets inline while you
+  browse x.com.
+- **Bilingual UI** (English / 中文) and light / dark themes.
+
+<img src="docs/img/screenshot-person.png" width="100%" alt="Clicking a lead opens a right-hand dossier: profile, bio, join date, and the person's recent tweets each scored 0–100">
+
+## MCP server — mine leads from your AI agent
+
+X Lead Miner ships an [MCP](https://modelcontextprotocol.io) server so your
+coding agents can search scored leads without opening the site.
+
+**Claude Code** — zero commands inside this repo (`.mcp.json` is committed and
+auto-discovered), or from anywhere:
 
 ```bash
-# Claude Code (any directory) / any streamable-HTTP client (Cursor, …):
 claude mcp add --transport http x-lead-miner https://x-lead-miner.ideaguard.dev/api/mcp
 ```
 
-Claude web / desktop: Settings → Connectors → Add custom connector → paste
-`https://x-lead-miner.ideaguard.dev/api/mcp`.
+**pi** (built-in MCP, 0.99+): `pi mcp add x-lead-miner --url https://x-lead-miner.ideaguard.dev/api/mcp`
+**Claude web / desktop**: Settings → Connectors → Add custom connector → paste the URL.
+**Cursor / others**: any streamable-HTTP client takes the same URL.
 
 | tool | what it does |
 | --- | --- |
-| `search_leads` | X advanced-syntax search, results returned with intent scores |
-| `score_text` | score 1–100 arbitrary texts 0–1 |
-| `get_history` | recorded searches + scores (needs auth) |
+| `search_leads` | X advanced-syntax search; every result comes back scored, ranked high → low |
+| `score_text` | score 1–100 arbitrary texts 0–1 with the same model |
+| `get_history` | recorded searches + scores (needs auth — not open yet) |
 
-Stateless (no sessions), no auth yet — a token is planned before public
-exposure. Verify with `node scripts/mcp-e2e.mjs` against a running dev
-server (`MCP_E2E_SEARCH=1` also exercises the paid search, ~$0.0024).
-Implementation: `src/lib/mcp-server.ts` · `src/app/api/mcp/route.ts`.
+Then just ask your agent:
+
+```text
+Use x-lead-miner to search "anyone recommend" CRM lang:en,
+give me the top 5 by score with links.
+```
+
+Stateless streamable HTTP; no auth yet — a token is planned before the URL is
+shared publicly. Verify anytime with `node scripts/mcp-e2e.mjs` against a
+running server.
 
 ## The intent model
 
 Distilled from a Gemini 2.5 Flash teacher into a **199 KB artifact**:
 
-```
+```text
 X post text ──▶ frozen bge-base-en-v1.5 (768-d) ──▶ MLP 768-64-1 ──▶ sigmoid ──▶ 0–1
 ```
 
@@ -68,25 +103,25 @@ X post text ──▶ frozen bge-base-en-v1.5 (768-d) ──▶ MLP 768-64-1 ─
 | accuracy @0.5 | 0.886 |
 
 Trained on **7,866 labeled X posts** (2,850 intent / 5,016 noise) collected
-via 27 query families including hard negatives (same syntax, zero buying
-intent — "recommend me some anime" is *not* a lead). The artifact is tiny —
-49k parameters — and a full embed-and-score pass takes ~0.1–0.2 s per post in
-production.
+via 27 query families including hard negatives — "recommend me some anime" is
+*not* a lead. The artifact is 49k parameters and scores in ~0.1–0.2 s per post
+in production, straight inside the Cloudflare Worker (embeddings from Workers
+AI, bundled head weights, no Python in prod).
 
 ⚠️ Labels are teacher-generated (no human gold set): the metrics measure
 agreement with the teacher (~90% human agreement per a 50-sample audit).
-Complaint-based intent is under-detected — misses recall, never pollutes the
-queue. Full pipeline, audit sample and lessons learned:
+Complaint-style intent is under-detected — it misses recall, never pollutes
+the queue. Full pipeline, audit sample and lessons learned:
 [flashclub/x-lead-intent-pipeline](https://github.com/flashclub/x-lead-intent-pipeline)
 
-## Architecture
+## How it works
 
-```
+```text
 Browser ──▶ Next.js 15 (OpenNext) ──▶ Cloudflare Workers (free tier)
                 │                          │
                 │                          ├── Workers AI ──▶ bge-base-en-v1.5 embeddings
                 │                          │     └── bundled MLP head ──▶ intent score
-                │                          ├── D1 (SQLite) — users, sessions
+                │                          ├── D1 (SQLite) — leads, history
                 │                          └── AI API Key (aiapikey.ai) ──▶ live X posts
                 │
                 └──▶ POST /api/leads/score ──▶ (local dev only) FastAPI sidecar,
@@ -94,39 +129,32 @@ Browser ──▶ Next.js 15 (OpenNext) ──▶ Cloudflare Workers (free tier)
 ```
 
 - Search returns **instantly** — scoring is async, streamed per post.
-- Production scores **inside the Worker**: Workers AI computes the
-  embeddings, the bundled head weights finish the forward pass — no Python in
-  prod. The FastAPI sidecar is the local-development path.
-- No login, no paywall: the demo is fully open, search is IP-rate-limited
-  (20/h) to protect the data quota.
+- Production scores **inside the Worker**; the FastAPI sidecar is the
+  local-development path.
+- No login, no paywall for the demo; search is IP-rate-limited to protect
+  the data quota.
+
+<img src="docs/img/screenshot-leads.png" width="100%" alt="The Leads board: saved authors, one row each, with the post that surfaced them">
 
 ## Browser extension
 
 `extension/` is a zero-dependency Chrome MV3 extension that reads tweets
-straight from the x.com DOM and shows the score next to each timestamp. It
-only ever calls `POST /api/leads/score`, so it works independently of the
-site's search backend.
-
-Load it unpacked via `chrome://extensions` → *Developer mode* → *Load
-unpacked*. Details, cost controls and debugging notes: `extension/README.md`.
+straight from the x.com DOM and shows the intent score next to each
+timestamp. It only calls `POST /api/leads/score`, so it works independently
+of the site's search backend. Load it unpacked via `chrome://extensions` →
+*Developer mode* → *Load unpacked*.
 
 ## Tech stack
 
 | layer | choice |
 | --- | --- |
 | framework | Next.js 15 (App Router) + OpenNext → Cloudflare Workers |
-| styling | Tailwind CSS v4, token-driven themes (light/dark) |
+| styling | Tailwind CSS v4, token-driven themes (light / dark) |
 | i18n | next-intl (EN / ZH) |
 | ML | bge-base-en-v1.5 (frozen, Workers AI) + 49k-param MLP head |
 | serving | Workers AI in production · FastAPI sidecar (CPU fp32) for local dev |
-
-## Development workflow
-
-- All builds run on GitHub Actions free runners — no local build step.
-- Push to `main` deploys: CI builds OpenNext, and Workers is updated only if
-  the build passes.
-- Deploy-critical files: `wrangler.jsonc` · `src/lib/intent.ts` ·
-  `src/lib/intent-head-weights.json`
+| database | Cloudflare D1 (SQLite at the edge) |
+| agents | MCP streamable-HTTP server (official TypeScript SDK) |
 
 ## Run locally
 
@@ -152,15 +180,15 @@ Environment variables (all optional — features degrade gracefully):
 | var | enables |
 | --- | --- |
 | `AIAPIKEY_KEY` | live X search |
-| `INTENT_SERVICE_URL` | per-post intent scoring |
+| `INTENT_SERVICE_URL` | per-post intent scoring (local dev) |
 | `MULERUN_API_KEY` | intent-model labeling (offline pipeline) |
 
 ## Deploy (GitHub Actions, free)
 
 `Settings → Secrets and variables → Actions`, add `CLOUDFLARE_API_TOKEN`
 (Edit Workers template) + `CLOUDFLARE_ACCOUNT_ID`, then
-**Actions → CI & Deploy → Run workflow**. GitHub runners build OpenNext and
-push to Cloudflare — no local build, no server.
+**Actions → CI & Deploy → Run workflow** — or just push to `main`. GitHub
+runners build OpenNext and push to Cloudflare: no local build, no server.
 
 ## License
 
