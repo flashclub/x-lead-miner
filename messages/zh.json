@@ -330,9 +330,10 @@
     "othersStep1": "在客户端的 MCP 设置里添加一个 HTTP（streamable）类型的服务器，地址粘贴上面的 URL。",
     "othersStep2": "保存后重启/重载客户端即可使用；具体入口以各客户端文档为准（Cursor：设置 → MCP → Add server）。",
     "tryTitle": "接好后试一试（直接对 agent 说）",
-    "trySearch": "「用 x-lead-miner 搜索 \"anyone recommend\" CRM lang:en，按评分从高到低给我前 5 条，附上链接。」",
-    "tryScore": "「用 x-lead-miner 给这两句话打购买意向分：'looking for a CRM for my team' 和 'gm gm'，解释一下分数差异。」",
-    "tryHistory": "「用 x-lead-miner 查我的搜索历史。」——会返回需要鉴权的说明，这是预期行为。",
-    "tryLocaleNote": "提示词用中文或英文写都可以；工具描述是英文，两种语言都能触发。"
+    "trySearch": "用 x-lead-miner 搜索 \"anyone recommend\" CRM lang:en，按评分从高到低给我前 5 条，附上链接。",
+    "tryScore": "用 x-lead-miner 给这两句话打购买意向分：'looking for a CRM for my team' 和 'gm gm'，解释一下分数差异。",
+    "tryHistory": "用 x-lead-miner 查我的搜索历史。",
+    "tryLocaleNote": "提示词用中文或英文写都可以；工具描述是英文，两种语言都能触发。",
+    "tryHistoryNote": "这条会返回需要鉴权的说明——是预期行为，不是故障。"
   }
 }

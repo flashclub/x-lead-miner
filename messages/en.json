@@ -330,9 +330,10 @@
     "othersStep1": "In your client’s MCP settings, add a server of type HTTP (streamable) and paste the URL above.",
     "othersStep2": "Save and reload the client; the exact entry point differs per client (Cursor: Settings → MCP → Add server).",
     "tryTitle": "Try it once connected (say this to your agent)",
-    "trySearch": "“Use x-lead-miner to search “anyone recommend” CRM lang:en, give me the top 5 by score with links.”",
-    "tryScore": "“Use x-lead-miner to score these two lines for buying intent: 'looking for a CRM for my team' and 'gm gm', and explain the difference.”",
-    "tryHistory": "“Use x-lead-miner to show my search history.” — returns the needs-auth notice; that is expected.",
-    "tryLocaleNote": "Prompt in English or Chinese — both work; the tool descriptions are English."
+    "trySearch": "Use x-lead-miner to search \"anyone recommend\" CRM lang:en, give me the top 5 by score with links.",
+    "tryScore": "Use x-lead-miner to score these two lines for buying intent: 'looking for a CRM for my team' and 'gm gm', and explain the difference.",
+    "tryHistory": "Use x-lead-miner to show my search history.",
+    "tryLocaleNote": "Prompt in English or Chinese — both work; the tool descriptions are English.",
+    "tryHistoryNote": "This one returns the needs-auth notice — expected, not a fault."
   }
 }

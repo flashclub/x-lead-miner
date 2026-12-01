@@ -109,6 +109,7 @@ export function McpGuide({ url }: { url: string }) {
           <li>
             <p className="font-mono text-sm font-medium text-accent">get_history</p>
             <CodeBlock code={t('tryHistory')} wrap />
+            <p className="mt-1 text-sm text-text-subtle">{t('tryHistoryNote')}</p>
           </li>
         </ul>
         <p className="mt-3 text-sm text-text-subtle">{t('tryLocaleNote')}</p>
